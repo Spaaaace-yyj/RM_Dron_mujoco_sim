@@ -1,0 +1,302 @@
+<mujoco model="bright_vins_arena_60m">
+  <compiler angle="radian" />
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" />
+  <visual>
+    <global azimuth="135" elevation="-35" offwidth="640" offheight="480" />
+    <headlight ambient=".42 .42 .42" diffuse=".65 .65 .65" specular=".05 .05 .05" />
+    <map znear=".001" zfar="12" />
+    <quality offsamples="1" shadowsize="2048" />
+  </visual>
+  <custom>
+    <numeric name="drone_parameters" data="1.0 0.12 0.016" />
+  </custom>
+  <asset>
+    <texture name="bright_sky" type="skybox" builtin="gradient" rgb1=".65 .78 .90" rgb2=".94 .96 .98" width="512" height="3072" />
+    <texture name="feat_0" type="cube" file="textures/features_0.png" />
+    <material name="pattern_0" texture="feat_0" texuniform="false" specular=".05" shininess=".05" rgba="1 1 1 1" />
+    <texture name="feat_1" type="cube" file="textures/features_1.png" />
+    <material name="pattern_1" texture="feat_1" texuniform="false" specular=".05" shininess=".05" rgba="1 1 1 1" />
+    <texture name="feat_2" type="cube" file="textures/features_2.png" />
+    <material name="pattern_2" texture="feat_2" texuniform="false" specular=".05" shininess=".05" rgba="1 1 1 1" />
+    <texture name="feat_3" type="cube" file="textures/features_3.png" />
+    <material name="pattern_3" texture="feat_3" texuniform="false" specular=".05" shininess=".05" rgba="1 1 1 1" />
+    <texture name="feat_4" type="cube" file="textures/features_4.png" />
+    <material name="pattern_4" texture="feat_4" texuniform="false" specular=".05" shininess=".05" rgba="1 1 1 1" />
+    <texture name="feat_5" type="cube" file="textures/features_5.png" />
+    <material name="pattern_5" texture="feat_5" texuniform="false" specular=".05" shininess=".05" rgba="1 1 1 1" />
+    <texture name="feat_6" type="cube" file="textures/features_6.png" />
+    <material name="pattern_6" texture="feat_6" texuniform="false" specular=".05" shininess=".05" rgba="1 1 1 1" />
+    <texture name="feat_7" type="cube" file="textures/features_7.png" />
+    <material name="pattern_7" texture="feat_7" texuniform="false" specular=".05" shininess=".05" rgba="1 1 1 1" />
+    <texture name="floor_texture" type="2d" file="textures/features_0.png" />
+    <material name="floor_pattern" texture="floor_texture" texuniform="true" texrepeat=".16 .16" specular=".02" rgba="1 1 1 1" />
+  </asset>
+  <worldbody>
+    <body name="goal" mocap="true" pos="0 0 1">
+      <geom type="sphere" size="0.05" rgba="0.1 1 0.2 0.4" contype="0" conaffinity="0" />
+    </body>
+    <body name="drone" pos="0 0 0.25">
+      <freejoint name="base" />
+      <inertial pos="0 0 0" mass="1.0" diaginertia="0.006 0.006 0.010" />
+      <geom name="fuselage" type="box" size="0.08 0.05 0.025" mass="0" rgba="0.1 0.4 0.8 1" />
+      <geom type="capsule" fromto="-0.12 -0.12 0 0.12 0.12 0" size="0.012" mass="0" rgba="0.3 0.3 0.3 1" />
+      <geom type="capsule" fromto="-0.12 0.12 0 0.12 -0.12 0" size="0.012" mass="0" rgba="0.3 0.3 0.3 1" />
+      <site name="imu" pos="0 0 0" size="0.008" />
+      <camera name="front" pos="0.08 0 0" xyaxes="0 -1 0 0 0 1" fovy="80" />
+      <geom name="rotor_visual_1" type="cylinder" pos="0.12 0.12 0.015" size="0.045 0.003" mass="0" contype="0" conaffinity="0" rgba="0.9 0.3 0.1 0.7" />
+      <site name="rotor_site_1" pos="0.12 0.12 0" size="0.006" />
+      <geom name="rotor_visual_2" type="cylinder" pos="-0.12 0.12 0.015" size="0.045 0.003" mass="0" contype="0" conaffinity="0" rgba="0.2 0.2 0.2 0.7" />
+      <site name="rotor_site_2" pos="-0.12 0.12 0" size="0.006" />
+      <geom name="rotor_visual_3" type="cylinder" pos="-0.12 -0.12 0.015" size="0.045 0.003" mass="0" contype="0" conaffinity="0" rgba="0.2 0.2 0.2 0.7" />
+      <site name="rotor_site_3" pos="-0.12 -0.12 0" size="0.006" />
+      <geom name="rotor_visual_4" type="cylinder" pos="0.12 -0.12 0.015" size="0.045 0.003" mass="0" contype="0" conaffinity="0" rgba="0.9 0.3 0.1 0.7" />
+      <site name="rotor_site_4" pos="0.12 -0.12 0" size="0.006" />
+    </body>
+    <geom name="floor" type="plane" pos="0 0 0" size="30 30 0.1" material="floor_pattern" />
+    <light name="fill_0" pos="0 0 18" dir="0 0 -1" directional="true" castshadow="false" diffuse=".20 .20 .20" ambient=".025 .025 .025" specular="0 0 0" />
+    <light name="fill_1" pos="-20 -18 15" dir="0.2 0.2 -1" directional="true" castshadow="false" diffuse=".20 .20 .20" ambient=".025 .025 .025" specular="0 0 0" />
+    <light name="fill_2" pos="20 -18 15" dir="-0.2 0.2 -1" directional="true" castshadow="false" diffuse=".20 .20 .20" ambient=".025 .025 .025" specular="0 0 0" />
+    <light name="fill_3" pos="-18 20 15" dir="0.2 -0.2 -1" directional="true" castshadow="false" diffuse=".20 .20 .20" ambient=".025 .025 .025" specular="0 0 0" />
+    <light name="fill_4" pos="20 20 15" dir="-0.2 -0.2 -1" directional="true" castshadow="false" diffuse=".20 .20 .20" ambient=".025 .025 .025" specular="0 0 0" />
+    <geom name="boundary_0" type="box" pos="0 30 3" size="30 0.15 3" material="pattern_1" />
+    <geom name="boundary_1" type="box" pos="0 -30 3" size="30 0.15 3" material="pattern_2" />
+    <geom name="boundary_2" type="box" pos="30 0 3" size="0.15 30 3" material="pattern_3" />
+    <geom name="boundary_3" type="box" pos="-30 0 3" size="0.15 30 3" material="pattern_4" />
+    <geom name="crate_0" type="box" pos="5 0 1.8515331817771514" size="0.4886296809899219 0.6337843644350508 1.8515331817771514" material="pattern_0" euler="0 0 -0.3823" />
+    <geom name="crate_1" type="box" pos="8 5 1.0807685698734066" size="0.9169838942224665 0.8858499406347591 1.0807685698734066" material="pattern_1" euler="0 0 0.4221" />
+    <geom name="crate_2" type="box" pos="-6 4 0.8529743253405593" size="1.1778478600182403 1.0071635982725122 0.8529743253405593" material="pattern_2" euler="0 0 -0.0501" />
+    <geom name="crate_3" type="box" pos="-9 -3 1.4457912877486154" size="1.106242221178224 1.1669497934564772 1.4457912877486154" material="pattern_3" euler="0 0 0.3294" />
+    <geom name="crate_4" type="box" pos="4 -8 2.0519789443262013" size="0.6232627587455537 0.6374741606907223 2.0519789443262013" material="pattern_4" euler="0 0 -0.6487" />
+    <geom name="crate_5" type="box" pos="13 -7 1.6956808120065854" size="0.5774678254847572 0.7442906671437383 1.6956808120065854" material="pattern_5" euler="0 0 0.3087" />
+    <geom name="crate_6" type="box" pos="-14 9 0.8352819057304501" size="1.1513668806515058 1.2883864855354812 0.8352819057304501" material="pattern_6" euler="0 0 -0.2187" />
+    <geom name="crate_7" type="box" pos="16 13 1.739712213769145" size="1.1550314105386228 1.0479571332426165 1.739712213769145" material="pattern_7" euler="0 0 0.2681" />
+    <geom name="crate_8" type="box" pos="-18 -12 1.1096001219833034" size="0.7778822416945996 0.9342446358055096 1.1096001219833034" material="pattern_0" euler="0 0 0.1581" />
+    <geom name="crate_9" type="box" pos="22 -18 0.6666703588407729" size="0.625453916014296 1.3099959106134007 0.6666703588407729" material="pattern_1" euler="0 0 -0.5015" />
+    <geom name="crate_10" type="box" pos="-22 18 0.9481907002747909" size="1.0488642815354525 1.1330390723840527 0.9481907002747909" material="pattern_2" euler="0 0 -0.6230" />
+    <geom name="crate_11" type="box" pos="1 16 0.669865474714872" size="0.9491187401712483 1.1769142595115607 0.669865474714872" material="pattern_3" euler="0 0 -0.1426" />
+    <geom name="crate_12" type="box" pos="-3 -18 0.6350638111328991" size="0.5203536019093825 0.5020979837671198 0.6350638111328991" material="pattern_4" euler="0 0 -0.3898" />
+    <geom name="crate_13" type="box" pos="18 -1 1.8767717054518194" size="1.1830443379422426 1.0441263071159608 1.8767717054518194" material="pattern_5" euler="0 0 -0.4603" />
+    <geom name="crate_14" type="box" pos="-21 0 1.7306225293867668" size="0.5995757492916466 1.2196972442912062 1.7306225293867668" material="pattern_6" euler="0 0 0.3187" />
+    <geom name="crate_15" type="box" pos="24 10 1.3163483556311921" size="1.0664472852654494 1.2240341241062218 1.3163483556311921" material="pattern_7" euler="0 0 -0.2705" />
+    <geom name="crate_16" type="box" pos="-10 23 1.8555465882689899" size="0.8872998966573507 0.9213986815524854 1.8555465882689899" material="pattern_0" euler="0 0 0.0048" />
+    <geom name="crate_17" type="box" pos="12 24 1.450840966208244" size="1.0317544620197 0.7273466064963402 1.450840966208244" material="pattern_1" euler="0 0 -0.6157" />
+    <geom name="crate_18" type="box" pos="-24 -22 1.0988631597393506" size="0.48963088447326764 0.7231433385834599 1.0988631597393506" material="pattern_2" euler="0 0 -0.0773" />
+    <geom name="crate_19" type="box" pos="3 -25 1.5216050928775462" size="0.8869858870881906 1.341033418905254 1.5216050928775462" material="pattern_3" euler="0 0 -0.4760" />
+    <geom name="column_0" type="cylinder" pos="7 -4 2.1862247764492464" size="0.35 2.1862247764492464" material="pattern_2" />
+    <geom name="column_1" type="cylinder" pos="-7 -8 1.4874571200901023" size="0.35 1.4874571200901023" material="pattern_3" />
+    <geom name="column_2" type="cylinder" pos="11 10 1.2142304984032968" size="0.35 1.2142304984032968" material="pattern_4" />
+    <geom name="column_3" type="cylinder" pos="-13 3 1.7459693629946047" size="0.35 1.7459693629946047" material="pattern_5" />
+    <geom name="column_4" type="cylinder" pos="20 20 2.429405763392254" size="0.35 2.429405763392254" material="pattern_6" />
+    <geom name="column_5" type="cylinder" pos="-19 21 1.7729428095272595" size="0.35 1.7729428095272595" material="pattern_7" />
+    <geom name="column_6" type="cylinder" pos="23 -8 1.9064620974694715" size="0.35 1.9064620974694715" material="pattern_0" />
+    <geom name="column_7" type="cylinder" pos="-22 -10 1.1302529675703974" size="0.35 1.1302529675703974" material="pattern_1" />
+    <geom name="column_8" type="cylinder" pos="2 24 1.292995023583687" size="0.35 1.292995023583687" material="pattern_2" />
+    <geom name="column_9" type="cylinder" pos="-4 -24 1.8210176820437685" size="0.35 1.8210176820437685" material="pattern_3" />
+    <geom name="partition_0" type="box" pos="0 10 1.4" size="2.5 0.15 1.4" material="pattern_3" euler="0 0 0" />
+    <geom name="partition_1" type="box" pos="10 -13 1.4" size="2.5 0.15 1.4" material="pattern_4" euler="0 0 0.5" />
+    <geom name="partition_2" type="box" pos="-12 -14 1.4" size="2.5 0.15 1.4" material="pattern_5" euler="0 0 -0.4" />
+    <geom name="partition_3" type="box" pos="-15 17 1.4" size="2.5 0.15 1.4" material="pattern_6" euler="0 0 0.3" />
+    <geom name="partition_4" type="box" pos="19 5 1.4" size="2.5 0.15 1.4" material="pattern_7" euler="0 0 -0.8" />
+    <geom name="panel_0" type="box" pos="4 -3 1.8" size="0.85 0.09 1.25" material="pattern_4" euler="0 0 0.3" />
+    <geom name="panel_1" type="box" pos="-5 1 1.8" size="0.85 0.09 1.25" material="pattern_5" euler="0 0 1.2" />
+    <geom name="panel_2" type="box" pos="3 7 1.8" size="0.85 0.09 1.25" material="pattern_6" euler="0 0 -0.3" />
+    <geom name="panel_3" type="box" pos="-8 12 1.8" size="0.85 0.09 1.25" material="pattern_7" euler="0 0 0.8" />
+    <geom name="panel_4" type="box" pos="14 3 1.8" size="0.85 0.09 1.25" material="pattern_0" euler="0 0 -0.4" />
+    <geom name="panel_5" type="box" pos="-16 -5 1.8" size="0.85 0.09 1.25" material="pattern_1" euler="0 0 0.3" />
+    <geom name="panel_6" type="box" pos="8 -18 1.8" size="0.85 0.09 1.25" material="pattern_2" euler="0 0 0.9" />
+    <geom name="panel_7" type="box" pos="-10 -22 1.8" size="0.85 0.09 1.25" material="pattern_3" euler="0 0 -0.7" />
+    <geom name="floor_patch_0" type="box" pos="13.321935705029425 -22.268200671096523 0.0025" size="0.1526500799832396 0.4622522787580437 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -0.1756" />
+    <geom name="floor_patch_1" type="box" pos="-26.569684900045832 19.957396765379123 0.0025" size="0.20414019064071354 0.27852442169545366 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 0.0699" />
+    <geom name="floor_patch_2" type="box" pos="-2.1141294933991084 -11.852276019128556 0.0025" size="0.16723804851625335 0.3291141234286087 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 2.9637" />
+    <geom name="floor_patch_3" type="box" pos="4.300726868046674 -24.25245511552424 0.0025" size="0.35152534717561024 0.42989281959486125 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -2.6083" />
+    <geom name="floor_patch_4" type="box" pos="-25.233246039114103 -4.407278136865074 0.0025" size="0.4079995068648978 0.48643834468306424 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 1.4771" />
+    <geom name="floor_patch_5" type="box" pos="3.4709343884762447 1.0315667893621843 0.0025" size="0.12013595351736439 0.12957775021605633 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 0.9469" />
+    <geom name="floor_patch_6" type="box" pos="-0.7896110763173816 21.828170974774928 0.0025" size="0.3827163739429248 0.46120272179839056 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -2.2752" />
+    <geom name="floor_patch_7" type="box" pos="21.86819151848468 -10.454704651740656 0.0025" size="0.39525231959108764 0.40469729903487833 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -0.6533" />
+    <geom name="floor_patch_8" type="box" pos="11.574353063674302 -8.904046948400577 0.0025" size="0.40813156757514685 0.25055563146693105 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 1.4684" />
+    <geom name="floor_patch_9" type="box" pos="-16.13395689532636 5.854150190233867 0.0025" size="0.29795297511340657 0.13444622951181232 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -1.2061" />
+    <geom name="floor_patch_10" type="box" pos="-10.220952742770656 7.440702016470247 0.0025" size="0.4431238872873684 0.1950301172531233 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 0.9697" />
+    <geom name="floor_patch_11" type="box" pos="-3.100401158364747 -26.211977638339555 0.0025" size="0.17226451420207492 0.1582892295335309 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -1.4174" />
+    <geom name="floor_patch_12" type="box" pos="-27.379127147304402 19.114174500972474 0.0025" size="0.1917176194941182 0.37724685948354314 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -0.4809" />
+    <geom name="floor_patch_13" type="box" pos="9.805190308643915 4.723212060975193 0.0025" size="0.4132988732620084 0.4216013480696995 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 0.0977" />
+    <geom name="floor_patch_14" type="box" pos="-21.675582367403223 14.286094978944078 0.0025" size="0.17900673593005687 0.27524735294003716 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -2.1688" />
+    <geom name="floor_patch_15" type="box" pos="19.304531536090415 1.8347011441367087 0.0025" size="0.3531889335029237 0.4325950138198165 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -0.0600" />
+    <geom name="floor_patch_16" type="box" pos="-19.150442337003007 -16.839457554491037 0.0025" size="0.26470256264805003 0.2245769927841535 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 0.1637" />
+    <geom name="floor_patch_17" type="box" pos="-21.434807302352972 11.741452106617075 0.0025" size="0.3105701326748063 0.12099963272841407 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 2.1763" />
+    <geom name="floor_patch_18" type="box" pos="1.7946795747505249 -11.599799554224639 0.0025" size="0.375617360256153 0.2183341796802848 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -2.1842" />
+    <geom name="floor_patch_19" type="box" pos="12.235229642000839 -11.593499513790334 0.0025" size="0.3194701469594139 0.34942151163757323 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 0.2544" />
+    <geom name="floor_patch_20" type="box" pos="-1.4688259351829522 6.330856796389014 0.0025" size="0.3490500635388147 0.3483036600007354 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 0.2782" />
+    <geom name="floor_patch_21" type="box" pos="-26.74263789717375 -4.60534195013318 0.0025" size="0.26781609166666165 0.1433826693919138 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -2.0907" />
+    <geom name="floor_patch_22" type="box" pos="11.261606005360761 21.164393188463556 0.0025" size="0.1577488862011484 0.4150949881535973 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 2.2044" />
+    <geom name="floor_patch_23" type="box" pos="9.752232027325263 -12.196974431015748 0.0025" size="0.13015709848265414 0.44989432062076734 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -1.8097" />
+    <geom name="floor_patch_24" type="box" pos="-9.54970708137877 -8.736676669812741 0.0025" size="0.2321114916404818 0.4355813467178012 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -0.6862" />
+    <geom name="floor_patch_25" type="box" pos="-0.5620019371054568 -23.20229432215722 0.0025" size="0.321806332478541 0.16557025685688306 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 0.6885" />
+    <geom name="floor_patch_26" type="box" pos="-8.186732444826525 -13.351172422606636 0.0025" size="0.35009674874764407 0.25430760855113504 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 0.6548" />
+    <geom name="floor_patch_27" type="box" pos="-11.25123289228522 12.96043578023135 0.0025" size="0.4146208771443657 0.437206875995067 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 0.7684" />
+    <geom name="floor_patch_28" type="box" pos="-22.958965551193618 25.54134425871294 0.0025" size="0.12754385416296438 0.18604095970748558 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -0.1832" />
+    <geom name="floor_patch_29" type="box" pos="-13.928504698036264 4.507203347083262 0.0025" size="0.3122467236125841 0.35095061342715284 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -0.4102" />
+    <geom name="floor_patch_31" type="box" pos="-12.299319142338321 2.2456751324853066 0.0025" size="0.45786536434531433 0.19391819063975752 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 2.2236" />
+    <geom name="floor_patch_32" type="box" pos="-5.951599978044353 -3.1274536124706387 0.0025" size="0.33933606471211464 0.3195805329691169 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -2.8887" />
+    <geom name="floor_patch_33" type="box" pos="-23.224231730564956 -11.267495819635279 0.0025" size="0.42604475746885023 0.2127916085110573 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -0.1533" />
+    <geom name="floor_patch_34" type="box" pos="17.982282615351217 7.524107272319405 0.0025" size="0.31965088018215554 0.33119197383748583 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -1.0127" />
+    <geom name="floor_patch_35" type="box" pos="1.1100842164464204 -8.75819230556224 0.0025" size="0.35247165969938227 0.4163796595014526 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -2.4143" />
+    <geom name="floor_patch_36" type="box" pos="-14.126612182117993 -19.94698406141465 0.0025" size="0.39558427842476274 0.36448435059579054 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -2.2595" />
+    <geom name="floor_patch_37" type="box" pos="21.24663089579576 -26.81262454040119 0.0025" size="0.29682566060565185 0.4284579530398192 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -0.1657" />
+    <geom name="floor_patch_38" type="box" pos="-25.639741696269578 17.52151403446703 0.0025" size="0.4842471338822926 0.3175158359899335 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 1.2992" />
+    <geom name="floor_patch_39" type="box" pos="-2.204275139123297 -16.45721236672174 0.0025" size="0.29961363815319975 0.2553767319994328 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 2.1464" />
+    <geom name="floor_patch_40" type="box" pos="15.692156333002146 4.0528560873943675 0.0025" size="0.25479607904717894 0.2056450777690461 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 2.7665" />
+    <geom name="floor_patch_41" type="box" pos="6.621870367255212 -21.74307104849599 0.0025" size="0.2540771095384603 0.37380147385557244 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -0.2999" />
+    <geom name="floor_patch_42" type="box" pos="-13.682029864227072 -5.1573249116028315 0.0025" size="0.4081178340516466 0.19297026624713104 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -0.2379" />
+    <geom name="floor_patch_43" type="box" pos="14.47269817858394 -23.633291992956067 0.0025" size="0.21436587076959102 0.33603571276184296 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 2.8492" />
+    <geom name="floor_patch_44" type="box" pos="10.506917173826885 27.58130466374569 0.0025" size="0.14120709323020597 0.3945701878484852 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 2.5575" />
+    <geom name="floor_patch_46" type="box" pos="-12.340048197939105 19.028326023818117 0.0025" size="0.291593842101454 0.21335251016950327 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 0.8453" />
+    <geom name="floor_patch_47" type="box" pos="-27.552247742169286 26.09172022107788 0.0025" size="0.3850371486015864 0.303504650793645 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 2.4915" />
+    <geom name="floor_patch_48" type="box" pos="-10.444568375662048 27.26433313554874 0.0025" size="0.30744179216042444 0.37081565946017214 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 2.3938" />
+    <geom name="floor_patch_49" type="box" pos="-19.17213477884924 12.962402363856938 0.0025" size="0.46634345666631577 0.26593612525077825 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -0.4928" />
+    <geom name="floor_patch_50" type="box" pos="14.875953493461004 -5.690534633014028 0.0025" size="0.3115195366192049 0.4259881016281533 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 1.3112" />
+    <geom name="floor_patch_51" type="box" pos="25.174916924498362 -25.871271027771694 0.0025" size="0.12822042996714533 0.27379910310897676 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 1.8739" />
+    <geom name="floor_patch_52" type="box" pos="-0.44274797458377435 7.041763093052737 0.0025" size="0.388035317811542 0.34394297361286075 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -0.4458" />
+    <geom name="floor_patch_53" type="box" pos="2.9072197300745763 9.514425435142932 0.0025" size="0.3559763329826845 0.3036238016450746 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -2.4661" />
+    <geom name="floor_patch_54" type="box" pos="3.214862512423334 24.77956687423135 0.0025" size="0.13850616098129562 0.4960206241808128 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -1.4664" />
+    <geom name="floor_patch_55" type="box" pos="12.788709426257057 -25.267841563573526 0.0025" size="0.4780542478472275 0.17393148321974056 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -0.6936" />
+    <geom name="floor_patch_56" type="box" pos="-1.6502021319522342 -14.739573808343376 0.0025" size="0.2912699521903791 0.1835228923038689 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -1.3341" />
+    <geom name="floor_patch_57" type="box" pos="-22.026114894704033 -11.881138664801828 0.0025" size="0.49720014264944923 0.35940058660039653 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 2.7117" />
+    <geom name="floor_patch_58" type="box" pos="-14.669215177711019 8.80305653925872 0.0025" size="0.2732777043523572 0.37664848139621476 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -1.9042" />
+    <geom name="floor_patch_59" type="box" pos="-24.323990913293784 1.7415983458886686 0.0025" size="0.402852074893143 0.1900352128858982 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -1.2527" />
+    <geom name="floor_patch_61" type="box" pos="-12.141147976540164 -27.39539325243676 0.0025" size="0.4086947996705535 0.3044884307848181 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 0.2896" />
+    <geom name="floor_patch_62" type="box" pos="0.4385978117433851 6.283886927520847 0.0025" size="0.24335819553117594 0.44581198046060133 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 0.6371" />
+    <geom name="floor_patch_63" type="box" pos="-25.066123629570622 6.447044021091038 0.0025" size="0.23551033934723575 0.28764537781534116 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -1.7880" />
+    <geom name="floor_patch_64" type="box" pos="-2.7089984425167053 -5.96624533062246 0.0025" size="0.21133890483079434 0.14494368601356333 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -2.0194" />
+    <geom name="floor_patch_65" type="box" pos="5.0432963180178945 -27.212614071823122 0.0025" size="0.13701056326110553 0.2784167554447074 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 1.1562" />
+    <geom name="floor_patch_66" type="box" pos="18.41327203248764 -6.670273765839582 0.0025" size="0.35717684776376846 0.17271556636976204 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -2.1403" />
+    <geom name="floor_patch_67" type="box" pos="-27.128601550834027 5.082935101921841 0.0025" size="0.45432660594375457 0.2408866482530932 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -1.1941" />
+    <geom name="floor_patch_68" type="box" pos="-15.841997896655208 -24.764838408910503 0.0025" size="0.1466041100262949 0.4028939261329294 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -2.6679" />
+    <geom name="floor_patch_69" type="box" pos="14.674660253346609 -17.2964618916217 0.0025" size="0.46798476476686274 0.16168596080494582 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -0.5744" />
+    <geom name="floor_patch_70" type="box" pos="15.373752988187078 -10.495218751767254 0.0025" size="0.2951725705808315 0.17286562164017485 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -2.7891" />
+    <geom name="floor_patch_71" type="box" pos="-27.216652684162852 -5.132023449768663 0.0025" size="0.12782667753013593 0.20001089998535382 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 1.6845" />
+    <geom name="floor_patch_72" type="box" pos="-16.213804723643655 -5.819281825869751 0.0025" size="0.14945640695222134 0.4097053397034221 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 1.8387" />
+    <geom name="floor_patch_73" type="box" pos="-16.92819983749432 2.2427503196128953 0.0025" size="0.12059526667799925 0.2415779691629732 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 2.4868" />
+    <geom name="floor_patch_74" type="box" pos="-11.813930507878673 -5.015263151983241 0.0025" size="0.21473764071442586 0.12336144746199307 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -1.9233" />
+    <geom name="floor_patch_75" type="box" pos="14.934695267773925 -20.121626212029305 0.0025" size="0.42705973184994966 0.1741378480729779 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -0.9971" />
+    <geom name="floor_patch_76" type="box" pos="-1.3862535196207766 9.293873775135154 0.0025" size="0.20468814178696532 0.3551238669999066 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 1.4521" />
+    <geom name="floor_patch_77" type="box" pos="-18.727797390801907 16.227371848103765 0.0025" size="0.20570778040319299 0.228364511713538 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -0.3694" />
+    <geom name="floor_patch_78" type="box" pos="-9.092734998932457 10.330470676829705 0.0025" size="0.44000806681474053 0.46865290906678064 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -2.7214" />
+    <geom name="floor_patch_79" type="box" pos="13.322981496288008 19.012086822813245 0.0025" size="0.26203284693816703 0.19112668913651026 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -2.0035" />
+    <geom name="floor_patch_80" type="box" pos="-19.542432753171784 4.568265349651071 0.0025" size="0.14215392333774476 0.4364027388780787 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -0.1126" />
+    <geom name="floor_patch_81" type="box" pos="12.130203386403544 12.353142971490996 0.0025" size="0.2311758102487538 0.248338683732653 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 0.1021" />
+    <geom name="floor_patch_82" type="box" pos="-12.728075714559608 -22.91257108857164 0.0025" size="0.3524115476694 0.17926649336766487 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 2.2077" />
+    <geom name="floor_patch_83" type="box" pos="-10.59902347247375 11.231259041173956 0.0025" size="0.41871391999919927 0.2273404594060296 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 0.6559" />
+    <geom name="floor_patch_84" type="box" pos="-3.623381372791357 8.35089649062077 0.0025" size="0.18729361044697948 0.4018486934775788 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 2.4120" />
+    <geom name="floor_patch_85" type="box" pos="5.9533880226992295 4.9670102264877585 0.0025" size="0.4169912862569865 0.381452249410431 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 2.5092" />
+    <geom name="floor_patch_86" type="box" pos="16.4233638693498 0.10302029607497687 0.0025" size="0.3464401592436359 0.4079953563030373 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 2.6418" />
+    <geom name="floor_patch_87" type="box" pos="3.9164065417979153 26.995505441924408 0.0025" size="0.13376596547212719 0.22774117500151173 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -1.2012" />
+    <geom name="floor_patch_88" type="box" pos="-5.161460693684425 11.770411032596641 0.0025" size="0.1795387287329514 0.4159583306344944 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -1.9725" />
+    <geom name="floor_patch_89" type="box" pos="11.207689347467486 -1.186406310903834 0.0025" size="0.12122820724204339 0.22703269664159004 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -0.8008" />
+    <geom name="floor_patch_90" type="box" pos="-21.143099860356237 -0.16513517342751172 0.0025" size="0.30444088326669405 0.15149113837533482 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -2.2193" />
+    <geom name="floor_patch_91" type="box" pos="3.230280437891647 12.427833818511907 0.0025" size="0.1531648927362055 0.30815018303204295 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 -2.7645" />
+    <geom name="floor_patch_92" type="box" pos="-5.0393732351119205 9.67269937764496 0.0025" size="0.20477755159797137 0.18713462429064615 0.002" contype="0" conaffinity="0" rgba=".85 .62 .2 1" euler="0 0 -1.9773" />
+    <geom name="floor_patch_93" type="box" pos="19.308823023149287 3.2486328640830067 0.0025" size="0.2541601883233131 0.353327276583168 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -0.8677" />
+    <geom name="floor_patch_94" type="box" pos="-12.779963775843319 -27.91630483176884 0.0025" size="0.437408737286064 0.26040864917851086 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 0.3475" />
+    <geom name="floor_patch_95" type="box" pos="-0.7119763806380952 13.916434582342497 0.0025" size="0.43932266335687736 0.12339272466867766 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 1.1404" />
+    <geom name="floor_patch_96" type="box" pos="-20.387453155555562 19.449304944978373 0.0025" size="0.20029697376682296 0.20927925097142577 0.002" contype="0" conaffinity="0" rgba=".9 .9 .83 1" euler="0 0 2.7373" />
+    <geom name="floor_patch_97" type="box" pos="-3.0950054574456516 24.625335001170555 0.0025" size="0.3673277771107364 0.12776900641326522 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 -1.7268" />
+    <geom name="floor_patch_99" type="box" pos="-2.5504482575607703 -13.48203618693257 0.0025" size="0.36870509704737264 0.2249811988152955 0.002" contype="0" conaffinity="0" rgba=".12 .2 .26 1" euler="0 0 1.7021" />
+    <geom name="wall_marker_0_0" type="box" pos="-27.13994037247918 29.8 2.7802067189712902" size="0.32319810903508756 0.025 0.20792562372828943" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_0_1" type="box" pos="-23.85402645499826 29.8 0.89843368542248" size="0.3079754644403968 0.025 0.45968154101679193" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_0_2" type="box" pos="-20.827716750272533 29.8 3.0894672427915824" size="0.3419480756337824 0.025 0.3252255328837475" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_0_3" type="box" pos="-18.247747726632223 29.8 3.879768332018629" size="0.47929548503704966 0.025 0.4498567570404256" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_0_4" type="box" pos="-14.641998532142033 29.8 4.474400292081868" size="0.48337848092333435 0.025 0.34728217339467443" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_0_5" type="box" pos="-11.988947533038049 29.8 2.6256029385123325" size="0.24438342566234147 0.025 0.304969832339137" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_0_6" type="box" pos="-9.170424256515682 29.8 1.2157346158379838" size="0.2511684349958905 0.025 0.19543718766514215" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_0_7" type="box" pos="-6.321189905491341 29.8 1.1415297198353909" size="0.1601345132263923 0.025 0.24119208519226173" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_0_8" type="box" pos="-2.7896419387179576 29.8 2.126666741149175" size="0.29578932605214725 0.025 0.22384400925551257" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_0_9" type="box" pos="-0.37489586312399903 29.8 2.0320360127547055" size="0.4332620123835682 0.025 0.40404394396485666" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_0_10" type="box" pos="2.7853090412601427 29.8 3.695359309958018" size="0.4456132710987657 0.025 0.4402565544778576" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_0_11" type="box" pos="5.810199473917324 29.8 4.122201310654152" size="0.18358197586053654 0.025 0.40853334582020284" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_0_12" type="box" pos="8.642692651115793 29.8 3.6271005201308357" size="0.3429193321623071 0.025 0.3841930659667331" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_0_13" type="box" pos="12.362028901719128 29.8 1.8409209257741892" size="0.351637409732321 0.025 0.16373773999978822" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_0_14" type="box" pos="14.703320733288864 29.8 1.2321634855630894" size="0.48881086120813444 0.025 0.3702542638759393" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_0_15" type="box" pos="17.659424024079634 29.8 0.8645166719360892" size="0.4206492978742842 0.025 0.24809676295832161" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_0_16" type="box" pos="20.6998899582842 29.8 1.7486034360764464" size="0.37045331351580857 0.025 0.4312847621538104" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_0_17" type="box" pos="24.27964360665901 29.8 1.7408610130298245" size="0.1649797793924993 0.025 0.32755273424846115" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_1_0" type="box" pos="-27.35203151418858 -29.8 0.8247661193478648" size="0.1692448412080918 0.025 0.275204346180245" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_1_1" type="box" pos="-23.78724714362923 -29.8 1.736363117535738" size="0.2704361223412517 0.025 0.3819018569192093" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_1_2" type="box" pos="-21.230379147504067 -29.8 1.5033780685574065" size="0.40236160983686875 0.025 0.2999475226381491" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_1_3" type="box" pos="-18.154103365084296 -29.8 1.0666668177158174" size="0.25810761348632305 0.025 0.4680095059542809" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_1_4" type="box" pos="-15.035199008724431 -29.8 2.741299347874162" size="0.43644455465509624 0.025 0.43624741137389134" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_1_5" type="box" pos="-12.21741700119661 -29.8 2.209612725070334" size="0.30310017780045845 0.025 0.36435917765515335" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_1_6" type="box" pos="-8.91689337957975 -29.8 3.4255590712018664" size="0.21492898171547836 0.025 0.27404604195087257" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_1_7" type="box" pos="-6.081368451898168 -29.8 2.2687943121598217" size="0.45549120516796227 0.025 0.27840209036513597" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_1_8" type="box" pos="-2.6383757882830556 -29.8 2.486532433909657" size="0.16152723131785937 0.025 0.4290914740459799" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_1_9" type="box" pos="0.30782617138251855 -29.8 2.408155545751597" size="0.4790664237591149 0.025 0.16594473713615873" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_1_10" type="box" pos="3.2729644017954103 -29.8 4.028994350465893" size="0.17270223391470924 0.025 0.18057336637437305" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_1_11" type="box" pos="5.734110388881022 -29.8 2.5036412976149873" size="0.49779798613316584 0.025 0.2124476531281982" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_1_12" type="box" pos="9.077552587662987 -29.8 2.236799162895883" size="0.22884502840702503 0.025 0.2957684533031173" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_1_13" type="box" pos="12.340381166256556 -29.8 2.2903964217472508" size="0.3166030393328663 0.025 0.29038384881737345" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_1_14" type="box" pos="15.36091421461741 -29.8 3.6509085796292418" size="0.21227432558630838 0.025 0.4209104254566348" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_1_15" type="box" pos="18.286807641260772 -29.8 3.3994476862095055" size="0.16172916557612965 0.025 0.2472220133675431" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_1_16" type="box" pos="20.913347542998387 -29.8 3.4535875710726716" size="0.3849528992335113 0.025 0.4219073442280632" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_1_17" type="box" pos="23.945069696065826 -29.8 2.8444149541668384" size="0.3741114218361204 0.025 0.34083392124630874" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_2_0" type="box" pos="29.8 -26.67852425900856 2.7029600230199007" size="0.025 0.4641470887284488 0.24048028845196767" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_2_1" type="box" pos="29.8 -24.156281752960748 4.393243009343069" size="0.025 0.44079863627633775 0.24365462089619805" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_2_2" type="box" pos="29.8 -20.704997619840366 1.057369027867637" size="0.025 0.4730777410455288 0.315514796769558" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_2_3" type="box" pos="29.8 -18.070047804976962 1.1293603899456253" size="0.025 0.3458207141041343 0.2895227548077257" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_2_4" type="box" pos="29.8 -14.729623421925282 1.473422918693932" size="0.025 0.332436308143962 0.206382061194624" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_2_5" type="box" pos="29.8 -11.897413096819008 0.9236671863894932" size="0.025 0.33555490865168813 0.4944670502825115" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_2_6" type="box" pos="29.8 -9.042396773996469 4.340609728117434" size="0.025 0.26242254261070497 0.2328494682925381" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_2_7" type="box" pos="29.8 -5.613103124412151 1.2562215485961512" size="0.025 0.3410425319186392 0.16282925012322017" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_2_8" type="box" pos="29.8 -3.221184145505086 2.098461116984963" size="0.025 0.4809403039940433 0.41274966756489306" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_2_9" type="box" pos="29.8 0.023442545786984847 2.4640484606916218" size="0.025 0.44585222194239427 0.19020412983023788" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_2_10" type="box" pos="29.8 2.7894957246997287 0.9554854773519624" size="0.025 0.20594308233403436 0.26631573677400855" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_2_11" type="box" pos="29.8 6.025758711045979 0.8798622805458386" size="0.025 0.2900574020875883 0.16672442170801893" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_2_12" type="box" pos="29.8 9.213829675253573 2.133434014467094" size="0.025 0.2511975096596898 0.40247570786766507" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_2_13" type="box" pos="29.8 12.266506859534495 1.5183872593433283" size="0.025 0.40192727426035224 0.44322208066372404" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_2_14" type="box" pos="29.8 15.072980995560155 1.8289411301559455" size="0.025 0.4961047982315345 0.33567661560950957" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_2_15" type="box" pos="29.8 17.77628520843816 3.942959993803295" size="0.025 0.33692557399762946 0.47468282697404574" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_2_16" type="box" pos="29.8 20.90452761874221 3.6501004577711633" size="0.025 0.2166488867086435 0.26391840162914376" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_2_17" type="box" pos="29.8 24.08472948302897 1.3919653476760119" size="0.025 0.4434055867700648 0.21672602848741818" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_3_0" type="box" pos="-29.8 -26.794640043987414 1.5004681132791358" size="0.025 0.39024533869257383 0.39316975150982075" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_3_1" type="box" pos="-29.8 -23.778666520728265 1.9319078565309846" size="0.025 0.4193364477274878 0.3516002277318102" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_3_2" type="box" pos="-29.8 -20.867005061805283 3.745376705069658" size="0.025 0.4146473758289524 0.2634768476873487" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_3_3" type="box" pos="-29.8 -18.35218812406658 3.695891404556418" size="0.025 0.16556967115823842 0.37240749082166424" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_3_4" type="box" pos="-29.8 -15.071062242038021 3.4351396324673287" size="0.025 0.44977422193807015 0.24344503407126428" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_3_5" type="box" pos="-29.8 -12.013891918298656 1.4593733640065492" size="0.025 0.38492784685607073 0.322568921252144" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_3_6" type="box" pos="-29.8 -8.818264818097102 2.626560213479733" size="0.025 0.39104359300334746 0.17139962015059904" contype="0" conaffinity="0" rgba=".95 .55 .12 1" />
+    <geom name="wall_marker_3_7" type="box" pos="-29.8 -6.073748364137496 1.841471100799117" size="0.025 0.491982337487781 0.4032175728295161" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_3_8" type="box" pos="-29.8 -3.303394690139431 1.1954573443248695" size="0.025 0.39629691097218994 0.36487042380011747" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_3_9" type="box" pos="-29.8 0.1452974532957092 4.173565864296393" size="0.025 0.16342960859764544 0.4423487494779963" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_3_10" type="box" pos="-29.8 3.1178874818523297 4.011100923263809" size="0.025 0.3408873922479608 0.3764899668090119" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_3_11" type="box" pos="-29.8 6.158923785449171 3.915213663894443" size="0.025 0.3175934854138627 0.35840722589116514" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_3_12" type="box" pos="-29.8 8.99690718766546 2.8910933546102706" size="0.025 0.2988779891388915 0.24057460775810083" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_3_13" type="box" pos="-29.8 11.98274854390501 1.3005874837128202" size="0.025 0.3460426944532603 0.44557535104275525" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_3_14" type="box" pos="-29.8 14.750264264173232 1.2070824713801855" size="0.025 0.16541715448581149 0.2585835295186655" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_3_15" type="box" pos="-29.8 18.287735253850215 3.7206368672968155" size="0.025 0.3019369750011799 0.15363680194874418" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="wall_marker_3_16" type="box" pos="-29.8 21.211397519013865 1.5778916161016698" size="0.025 0.34329489291489046 0.3486013240140997" contype="0" conaffinity="0" rgba=".1 .16 .22 1" />
+    <geom name="wall_marker_3_17" type="box" pos="-29.8 23.870147642932796 3.5652343422274253" size="0.025 0.24638921696436317 0.20650050337216594" contype="0" conaffinity="0" rgba=".1 .4 .65 1" />
+    <geom name="gate_0_-1" type="box" pos="-1.3 -12 1.75" size="0.12 0.2 1.75" material="pattern_4" />
+    <geom name="gate_0_1" type="box" pos="1.3 -12 1.75" size="0.12 0.2 1.75" material="pattern_4" />
+    <geom name="gate_top_0" type="box" pos="0 -12 3.5" size="1.42 0.2 0.12" material="pattern_4" />
+    <geom name="gate_1_-1" type="box" pos="12.7 17 1.75" size="0.12 0.2 1.75" material="pattern_5" />
+    <geom name="gate_1_1" type="box" pos="15.3 17 1.75" size="0.12 0.2 1.75" material="pattern_5" />
+    <geom name="gate_top_1" type="box" pos="14 17 3.5" size="1.42 0.2 0.12" material="pattern_5" />
+    <geom name="gate_2_-1" type="box" pos="-19.3 -18 1.75" size="0.12 0.2 1.75" material="pattern_6" />
+    <geom name="gate_2_1" type="box" pos="-16.7 -18 1.75" size="0.12 0.2 1.75" material="pattern_6" />
+    <geom name="gate_top_2" type="box" pos="-18 -18 3.5" size="1.42 0.2 0.12" material="pattern_6" />
+  </worldbody>
+  <actuator>
+    <general name="rotor_1" site="rotor_site_1" gear="0 0 1 0 0 0.016" ctrllimited="true" ctrlrange="0 6" />
+    <general name="rotor_2" site="rotor_site_2" gear="0 0 1 0 0 -0.016" ctrllimited="true" ctrlrange="0 6" />
+    <general name="rotor_3" site="rotor_site_3" gear="0 0 1 0 0 0.016" ctrllimited="true" ctrlrange="0 6" />
+    <general name="rotor_4" site="rotor_site_4" gear="0 0 1 0 0 -0.016" ctrllimited="true" ctrlrange="0 6" />
+  </actuator>
+  <sensor>
+    <gyro name="gyro" site="imu" />
+    <accelerometer name="accel" site="imu" />
+    <framepos name="position" objtype="body" objname="drone" />
+    <framequat name="orientation" objtype="body" objname="drone" />
+  </sensor>
+  <keyframe>
+    <key name="hover" qpos="0 0 1 1 0 0 0" ctrl="2.4525 2.4525 2.4525 2.4525" />
+  </keyframe>
+  <statistic extent="45" center="0 0 1.5" />
+</mujoco>

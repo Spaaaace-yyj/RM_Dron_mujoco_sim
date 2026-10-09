@@ -1,0 +1,53 @@
+drone_sim 0.2.0 — 验证记录
+MuJoCo: 3.3.7 pip 动态库及官方头文件
+PX4: v1.14.3 原始 PositionControl / AttitudeControl / RateControl
+ROS2: Humble 官方 Linux SDK；px4_msgs release/1.14 原始消息定义
+测试使用 Linux 构建环境和 Mesa EGL 离屏上下文。
+
+1. C++ 编译、链接和安装：通过
+   完整 simulate viewer + ROS2 bridge + PX4 控制库均成功编译链接。
+   ROS 消息由真实 ROSIDL 生成并链接真实 rclcpp，不使用 ROS API 桩。
+   ament 安装成功，已检查安装后的 MuJoCo RUNPATH。
+   launch 文件可在 Humble Python 中解析生成 6 个 launch actions。
+   ENABLE_ROS2=OFF 的 viewer 也成功编译链接。
+
+2. 核心 CTest：2/2 通过
+   scenes/drone.xml 和 scenes/arena.xml 都通过。
+   测试包含起飞悬停、NED 位置跟踪、2 N 横向扰动恢复、速度控制的
+   NED/ENU 方向、非法目标拒绝、RC/Offboard 输入门限与超时、
+   重置后上锁、倾斜初态恢复、上锁后电机输出为零。
+   arena 的实际输出：
+     悬停误差                 0.000881 m
+     NED 位置目标误差          0.002297 m
+     扰动恢复后误差            0.008755 m
+     NED 向北速度控制位移      0.4835 m
+     重置及倾斜恢复误差        0.006440 m
+   这些数值只描述理想示例模型，不能外推为真实飞行性能。
+
+3. 相机 EGL 验证：通过
+   RGB/灰度/深度缓冲区大小、逐像素灰度换算通过。
+   前视相机高度 1 m 时到 box_a 的理论中心光轴距离 2.42 m，实测
+   2.420000553 m；640x480、80 度垂直视场的 fx=fy=286.020862。
+   深度发布米制 32FC1；RGB 为 rgb8；灰度为 mono8。
+
+4. ROS2 同进程集成验证：通过
+   在真实 rclcpp executor 上，以 EGL 驱动物理和相机，两个节点之间
+   使用 ROS2 intra-process 通信。测试记录：
+   sensor=1 imu=1 images=111 info=1 RC=1 RC_high_throttle_gate=1
+   RC_arm=1 offboard=1 armed=1 ack=1 timeout=1
+   覆盖 SensorCombined、Imu、三个 Image、CameraInfo 的负载格式，
+   /joy 映射与 RC 模式、高油门禁止解锁、低油门解锁、Offboard
+   心跳/目标、模式与解锁命令、ACK、停止输入后回 HOLD。
+   附带的 tests/run_egl_integration.py 同样运行成功。
+
+5. 尚未验证的项目
+   本运行环境 getifaddrs 被限制，DDS 打印 Operation not permitted；
+   跨进程 ros_smoke.py 未能接收消息，不能声称跨进程 DDS 测试通过。
+   /tf_static 采用 transient-local，未在同进程消息测试中订阅。
+   TF 的代码、坐标和模型外参数已检查；实际 TF 接收需本机验证。
+   未连接 Jumper T14，轴/方向/按钮必须按本机 /joy 输出校准。
+   没有实际 Ubuntu 桌面可交互检查 viewer 窗口及 UI 操作；viewer
+   已编译，相机渲染已在 EGL 验证。未验证真实 GPU 的实时帧率。
+
+本机验证：参见 README.md，启动后运行 tests/ros_smoke.py，
+检查图像、IMU、TF、模式和命令；随后检查遥控器映射。

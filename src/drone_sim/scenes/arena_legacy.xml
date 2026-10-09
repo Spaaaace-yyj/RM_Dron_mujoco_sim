@@ -1,0 +1,79 @@
+<mujoco model="drone_demo">
+  <compiler angle="radian" />
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" />
+  <visual>
+    <global azimuth="135" elevation="-25" offwidth="640" offheight="480" />
+    <map znear="0.01" />
+    <quality offsamples="1" />
+  </visual>
+  <custom>
+    <numeric name="drone_parameters" data="1.0 0.12 0.016" />
+  </custom>
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.25 0.3 0.35" rgb2="0.45 0.5 0.55" width="512" height="512" />
+    <material name="ground" texture="grid" texrepeat="20 20" texuniform="true" />
+  </asset>
+  <worldbody>
+    <light pos="0 0 4" dir="0 0 -1" />
+    <geom name="floor" type="plane" size="15 15 .1" material="ground" />
+    <body name="goal" mocap="true" pos="0 0 1">
+      <geom type="sphere" size="0.05" rgba="0.1 1 0.2 0.4" contype="0" conaffinity="0" />
+    </body>
+    <body name="drone" pos="0 0 0.25">
+      <freejoint name="base" />
+      <inertial pos="0 0 0" mass="1.0" diaginertia="0.006 0.006 0.010" />
+      <geom name="fuselage" type="box" size="0.08 0.05 0.025" mass="0" rgba="0.1 0.4 0.8 1" />
+      <geom type="capsule" fromto="-0.12 -0.12 0 0.12 0.12 0" size="0.012" mass="0" rgba="0.3 0.3 0.3 1" />
+      <geom type="capsule" fromto="-0.12 0.12 0 0.12 -0.12 0" size="0.012" mass="0" rgba="0.3 0.3 0.3 1" />
+      <site name="imu" pos="0 0 0" size="0.008" />
+      <camera name="front" pos="0.08 0 0" xyaxes="0 -1 0 0 0 1" fovy="80" />
+      <geom name="rotor_visual_1" type="cylinder" pos="0.12 0.12 0.015" size="0.045 0.003" mass="0" contype="0" conaffinity="0" rgba="0.9 0.3 0.1 0.7" />
+      <site name="rotor_site_1" pos="0.12 0.12 0" size="0.006" />
+      <geom name="rotor_visual_2" type="cylinder" pos="-0.12 0.12 0.015" size="0.045 0.003" mass="0" contype="0" conaffinity="0" rgba="0.2 0.2 0.2 0.7" />
+      <site name="rotor_site_2" pos="-0.12 0.12 0" size="0.006" />
+      <geom name="rotor_visual_3" type="cylinder" pos="-0.12 -0.12 0.015" size="0.045 0.003" mass="0" contype="0" conaffinity="0" rgba="0.2 0.2 0.2 0.7" />
+      <site name="rotor_site_3" pos="-0.12 -0.12 0" size="0.006" />
+      <geom name="rotor_visual_4" type="cylinder" pos="0.12 -0.12 0.015" size="0.045 0.003" mass="0" contype="0" conaffinity="0" rgba="0.9 0.3 0.1 0.7" />
+      <site name="rotor_site_4" pos="0.12 -0.12 0" size="0.006" />
+    </body>
+    <geom name="wall_n" type="box" pos="0 15 2" size="15 .15 2" rgba=".55 .6 .65 1" />
+    <geom name="wall_s" type="box" pos="0 -15 2" size="15 .15 2" rgba=".55 .6 .65 1" />
+    <geom name="wall_e" type="box" pos="15 0 2" size=".15 15 2" rgba=".6 .55 .5 1" />
+    <geom name="wall_w" type="box" pos="-15 0 2" size=".15 15 2" rgba=".6 .55 .5 1" />
+    <geom name="box_a" type="box" pos="3 0 .75" size=".5 .8 .75" rgba=".9 .35 .15 1" />
+    <geom name="box_b" type="box" pos="-3 2 1" size="1 .5 1" rgba=".2 .65 .9 1" />
+    <geom name="box_c" type="box" pos="5 5 1.5" size=".7 .7 1.5" rgba=".7 .5 .2 1" />
+    <geom name="barrier_a" type="box" pos="2 -4 1" size="2 .15 1" rgba=".2 .7 .35 1" />
+    <geom name="barrier_b" type="box" pos="-5 -1 1.5" size=".15 2 1.5" rgba=".6 .2 .7 1" />
+    <geom name="pillar_0" type="cylinder" pos="6 -3 1.5" size=".35 1.5" rgba=".85 .8 .2 1" />
+    <geom name="pillar_1" type="cylinder" pos="-6 5 1.5" size=".35 1.5" rgba=".85 .8 .2 1" />
+    <geom name="pillar_2" type="cylinder" pos="0 6 1.5" size=".35 1.5" rgba=".85 .8 .2 1" />
+    <geom name="landmark_0" type="box" pos="-11 14.82 1.0" size=".22 .03 .22" rgba="0.15 0.2 .4 1" contype="0" conaffinity="0" />
+    <geom name="landmark_1" type="box" pos="-9 14.82 1.65" size=".22 .03 .22" rgba="0.85 0.45 .4 1" contype="0" conaffinity="0" />
+    <geom name="landmark_2" type="box" pos="-7 14.82 2.3" size=".22 .03 .22" rgba="0.15 0.7 .4 1" contype="0" conaffinity="0" />
+    <geom name="landmark_3" type="box" pos="-5 14.82 1.0" size=".22 .03 .22" rgba="0.85 0.2 .4 1" contype="0" conaffinity="0" />
+    <geom name="landmark_4" type="box" pos="-3 14.82 1.65" size=".22 .03 .22" rgba="0.15 0.45 .4 1" contype="0" conaffinity="0" />
+    <geom name="landmark_5" type="box" pos="-1 14.82 2.3" size=".22 .03 .22" rgba="0.85 0.7 .4 1" contype="0" conaffinity="0" />
+    <geom name="landmark_6" type="box" pos="1 14.82 1.0" size=".22 .03 .22" rgba="0.15 0.2 .4 1" contype="0" conaffinity="0" />
+    <geom name="landmark_7" type="box" pos="3 14.82 1.65" size=".22 .03 .22" rgba="0.85 0.45 .4 1" contype="0" conaffinity="0" />
+    <geom name="landmark_8" type="box" pos="5 14.82 2.3" size=".22 .03 .22" rgba="0.15 0.7 .4 1" contype="0" conaffinity="0" />
+    <geom name="landmark_9" type="box" pos="7 14.82 1.0" size=".22 .03 .22" rgba="0.85 0.2 .4 1" contype="0" conaffinity="0" />
+    <geom name="landmark_10" type="box" pos="9 14.82 1.65" size=".22 .03 .22" rgba="0.15 0.45 .4 1" contype="0" conaffinity="0" />
+    <geom name="landmark_11" type="box" pos="11 14.82 2.3" size=".22 .03 .22" rgba="0.85 0.7 .4 1" contype="0" conaffinity="0" />
+  </worldbody>
+  <actuator>
+    <general name="rotor_1" site="rotor_site_1" gear="0 0 1 0 0 0.016" ctrllimited="true" ctrlrange="0 6" />
+    <general name="rotor_2" site="rotor_site_2" gear="0 0 1 0 0 -0.016" ctrllimited="true" ctrlrange="0 6" />
+    <general name="rotor_3" site="rotor_site_3" gear="0 0 1 0 0 0.016" ctrllimited="true" ctrlrange="0 6" />
+    <general name="rotor_4" site="rotor_site_4" gear="0 0 1 0 0 -0.016" ctrllimited="true" ctrlrange="0 6" />
+  </actuator>
+  <sensor>
+    <gyro name="gyro" site="imu" />
+    <accelerometer name="accel" site="imu" />
+    <framepos name="position" objtype="body" objname="drone" />
+    <framequat name="orientation" objtype="body" objname="drone" />
+  </sensor>
+  <keyframe>
+    <key name="hover" qpos="0 0 1 1 0 0 0" ctrl="2.4525 2.4525 2.4525 2.4525" />
+  </keyframe>
+</mujoco>

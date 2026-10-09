@@ -1,0 +1,7 @@
+build*/
+cmake-build*/
+.idea/
+MUJOCO_LOG.TXT
+MJMODEL.TXT
+MJDATA.TXT
+*.png

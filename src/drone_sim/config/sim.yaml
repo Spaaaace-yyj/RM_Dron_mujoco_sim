@@ -1,0 +1,20 @@
+drone_sim:
+  ros__parameters:
+    camera.enabled: true
+    camera.width: 640
+    camera.height: 480
+    camera.fps: 30.0
+    imu.hz: 500.0
+    # ROS joy axis indices are device/EdgeTX USB profile specific. Inspect /joy first.
+    joy.axis.roll: 0
+    joy.axis.pitch: 1
+    joy.axis.yaw: 3
+    joy.axis.throttle: 2
+    joy.sign.roll: -1.0
+    joy.sign.pitch: -1.0
+    joy.sign.yaw: 1.0
+    joy.sign.throttle: -1.0
+    joy.deadzone: 0.05
+    # -1 disables. Use UI/services until the actual buttons have been verified.
+    joy.arm_button: 1
+    joy.mode_button: -1

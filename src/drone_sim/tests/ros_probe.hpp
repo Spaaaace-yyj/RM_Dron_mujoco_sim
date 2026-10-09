@@ -1,0 +1,60 @@
+#pragma once
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/image.hpp>
+#include <sensor_msgs/msg/imu.hpp>
+#include <sensor_msgs/msg/camera_info.hpp>
+#include <sensor_msgs/msg/joy.hpp>
+#include <px4_msgs/msg/sensor_combined.hpp>
+#include <px4_msgs/msg/vehicle_status.hpp>
+#include <px4_msgs/msg/vehicle_command.hpp>
+#include <px4_msgs/msg/vehicle_command_ack.hpp>
+#include <px4_msgs/msg/offboard_control_mode.hpp>
+#include <px4_msgs/msg/trajectory_setpoint.hpp>
+#include <chrono>
+#include <cmath>
+#include <vector>
+class RosProbe: public rclcpp::Node {
+ public:
+  RosProbe():Node("ros_probe",rclcpp::NodeOptions().use_intra_process_comms(true)),start(std::chrono::steady_clock::now()){
+    auto q=rclcpp::SensorDataQoS().keep_last(5);
+    Subscribe<px4_msgs::msg::SensorCombined>("/fmu/out/sensor_combined",q,[this](const auto& m){if(m.gyro_integral_dt>0&&std::isfinite(m.accelerometer_m_s2[2]))sensor_ok=true;});
+    Subscribe<sensor_msgs::msg::Imu>("/imu/data",q,[this](const auto& m){if(m.header.frame_id=="imu_link"&&m.orientation_covariance[0]==-1)imu_ok=true;});
+    const char* topics[]={"/camera/rgb/image_raw","/camera/gray/image_raw","/camera/depth/image_raw"};
+    const char* enc[]={"rgb8","mono8","32FC1"};const int bytes[]={3,1,4};
+    for(int i=0;i<3;i++)Subscribe<sensor_msgs::msg::Image>(topics[i],q,[this,i,enc,bytes](const auto& m){if(m.encoding==enc[i]&&m.width>0&&m.step==m.width*bytes[i]&&m.data.size()==m.height*m.step&&m.header.frame_id=="camera_optical_frame")image_ok[i]=true;});
+    Subscribe<sensor_msgs::msg::CameraInfo>("/camera/camera_info",q,[this](const auto& m){if(m.k[0]>0&&m.k[4]>0&&m.width>0)info_ok=true;});
+    Subscribe<px4_msgs::msg::VehicleStatus>("/fmu/out/vehicle_status",q,[this](const auto& m){last_status=m;have_status=true;
+      if(m.nav_state==px4_msgs::msg::VehicleStatus::NAVIGATION_STATE_STAB)rc_ok=true;
+      if(m.nav_state==px4_msgs::msg::VehicleStatus::NAVIGATION_STATE_STAB&&m.arming_state==2)rc_armed_ok=true;
+      if(m.nav_state==14)offboard_ok=true;if(m.arming_state==2&&m.nav_state==14)armed_ok=true;if(Elapsed()>10&&m.nav_state==2&&armed_ok)timeout_ok=true;});
+    Subscribe<px4_msgs::msg::VehicleCommandAck>("/fmu/out/vehicle_command_ack",q,[this](const auto& m){if(m.result==0)ack_ok=true;if(m.command==400&&m.result==2&&Elapsed()<1)rc_gate_ok=true;});
+    joy=create_publisher<sensor_msgs::msg::Joy>("/joy",q);
+    hb=create_publisher<px4_msgs::msg::OffboardControlMode>("/fmu/in/offboard_control_mode",q);
+    sp=create_publisher<px4_msgs::msg::TrajectorySetpoint>("/fmu/in/trajectory_setpoint",q);
+    cmd=create_publisher<px4_msgs::msg::VehicleCommand>("/fmu/in/vehicle_command",q);
+    timer=create_wall_timer(std::chrono::milliseconds(50),[this]{Tick();});
+  }
+  template<class M,class F>void Subscribe(const char* topic,const rclcpp::QoS& q,F f){subs.push_back(create_subscription<M>(topic,q,[f](typename M::ConstSharedPtr m){f(*m);}));}
+  double Elapsed()const{return std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();}
+  bool Passed()const{return sensor_ok&&imu_ok&&info_ok&&image_ok[0]&&image_ok[1]&&image_ok[2]&&offboard_ok&&armed_ok&&ack_ok&&timeout_ok&&rc_ok&&rc_gate_ok&&rc_armed_ok;}
+  void Report()const{std::printf("ROS intra-process: sensor=%d imu=%d images=%d%d%d info=%d RC=%d RC_high_throttle_gate=%d RC_arm=%d offboard=%d armed=%d ack=%d timeout=%d\n",sensor_ok,imu_ok,image_ok[0],image_ok[1],image_ok[2],info_ok,rc_ok,rc_gate_ok,rc_armed_ok,offboard_ok,armed_ok,ack_ok,timeout_ok);}
+ private:
+  void Command(int code,float p1,float p2=0){px4_msgs::msg::VehicleCommand c;c.command=code;c.param1=p1;c.param2=p2;c.target_system=c.target_component=c.source_system=c.source_component=1;cmd->publish(c);}
+  void Tick(){double t=Elapsed();if(t<1.5){sensor_msgs::msg::Joy j;j.axes={0,0,(t>=.45&&t<.8)?1.f:-1.f,0};joy->publish(j);
+      if(t>.3&&!rc_requested){rc_requested=true;Command(176,1,7);}
+      if(t>.65&&!high_arm_requested){high_arm_requested=true;Command(400,1);}
+      if(t>1.0&&!low_arm_requested){low_arm_requested=true;Command(400,1);}
+      if(t>1.2&&!disarm_requested){disarm_requested=true;Command(400,0);}}
+    if(t<9){px4_msgs::msg::OffboardControlMode h;h.position=true;hb->publish(h);px4_msgs::msg::TrajectorySetpoint s;s.position={0,0,-1.5};s.velocity={NAN,NAN,NAN};s.acceleration={NAN,NAN,NAN};s.yaw=1.5707963f;sp->publish(s);
+    if(t>1.6&&have_status&&t-last_cmd>.3){last_cmd=t;if(last_status.nav_state!=14)Command(176,1,6);else if(last_status.arming_state!=2)Command(400,1);}}
+  }
+  std::chrono::steady_clock::time_point start;double last_cmd=0;
+  bool sensor_ok=false,imu_ok=false,image_ok[3]{},info_ok=false,offboard_ok=false,armed_ok=false,ack_ok=false,timeout_ok=false,have_status=false;
+  bool rc_ok=false,rc_gate_ok=false,rc_armed_ok=false,rc_requested=false,high_arm_requested=false,low_arm_requested=false,disarm_requested=false;
+  px4_msgs::msg::VehicleStatus last_status{};
+  std::vector<rclcpp::SubscriptionBase::SharedPtr>subs;rclcpp::TimerBase::SharedPtr timer;
+  rclcpp::Publisher<px4_msgs::msg::OffboardControlMode>::SharedPtr hb;
+  rclcpp::Publisher<px4_msgs::msg::TrajectorySetpoint>::SharedPtr sp;
+  rclcpp::Publisher<px4_msgs::msg::VehicleCommand>::SharedPtr cmd;
+  rclcpp::Publisher<sensor_msgs::msg::Joy>::SharedPtr joy;
+};
