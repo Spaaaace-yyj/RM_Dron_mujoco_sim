@@ -13,6 +13,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('module', help='Absolute path to libros_integration_runner.so')
 parser.add_argument('--scene', default=str(Path(__file__).resolve().parents[1] / 'scenes/arena.xml'))
 parser.add_argument('--duration', type=float, default=14.0)
+parser.add_argument('--sensors', help='Sensor ROS parameter YAML, also exercises real ROS2 parameter parsing')
 args = parser.parse_args()
 context = GLContext(640, 480)
 context.make_current()
@@ -20,7 +21,13 @@ try:
     module = ctypes.CDLL(str(Path(args.module).resolve()))
     module.ros_test_run.argtypes = [ctypes.c_char_p, ctypes.c_double]
     module.ros_test_run.restype = ctypes.c_int
-    result = module.ros_test_run(str(Path(args.scene).resolve()).encode(), max(12.0, args.duration))
+    if args.sensors:
+        module.ros_test_run_with_params.argtypes = [ctypes.c_char_p, ctypes.c_double, ctypes.c_char_p]
+        module.ros_test_run_with_params.restype = ctypes.c_int
+        result = module.ros_test_run_with_params(str(Path(args.scene).resolve()).encode(), max(12.0, args.duration),
+                                               str(Path(args.sensors).resolve()).encode())
+    else:
+        result = module.ros_test_run(str(Path(args.scene).resolve()).encode(), max(12.0, args.duration))
 finally:
     context.free()
 raise SystemExit(result)

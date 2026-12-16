@@ -5,3 +5,6 @@ MUJOCO_LOG.TXT
 MJMODEL.TXT
 MJDATA.TXT
 *.png
+!scenes/textures/*.png
+__pycache__/
+*.pyc

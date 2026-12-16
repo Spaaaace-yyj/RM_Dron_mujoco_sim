@@ -1,6 +1,7 @@
 #include "runtime.hpp"
 #include "drone_controller.hpp"
 #include "camera_renderer.hpp"
+#include "sensor_rig.hpp"
 #ifdef DRONE_ROS_INTEGRATION_TEST
 #include "ros_probe.hpp"
 #endif
@@ -9,6 +10,8 @@
 #include <sensor_msgs/msg/imu.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <sensor_msgs/msg/point_field.hpp>
 #include <rosgraph_msgs/msg/clock.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <std_srvs/srv/trigger.hpp>
@@ -28,6 +31,7 @@
 #include <memory>
 #include <cstring>
 #include <algorithm>
+#include <stdexcept>
 
 namespace drone
 {
@@ -47,6 +51,25 @@ namespace drone
             return s;
         }
 
+        sensor_msgs::msg::Image Image(const std::string& frame, double time, int width, int height,
+                                     const char* encoding, int step, const void* data, size_t bytes)
+        {
+            sensor_msgs::msg::Image out;
+            out.header.stamp=Stamp(time);out.header.frame_id=frame;
+            out.width=width;out.height=height;out.encoding=encoding;out.step=step;
+            out.is_bigendian=false;out.data.resize(bytes);std::memcpy(out.data.data(),data,bytes);
+            return out;
+        }
+        sensor_msgs::msg::CameraInfo CameraInfo(const std::string& frame, double time, int width, int height,
+                                               double fx, double fy, double cx, double cy, double tx=0)
+        {
+            sensor_msgs::msg::CameraInfo ci;
+            ci.header.stamp=Stamp(time);ci.header.frame_id=frame;ci.width=width;ci.height=height;
+            ci.distortion_model="plumb_bob";ci.d={0,0,0,0,0};
+            ci.k={fx,0,cx,0,fy,cy,0,0,1};ci.r={1,0,0,0,1,0,0,0,1};
+            ci.p={fx,0,cx,tx,0,fy,cy,0,0,0,1,0};return ci;
+        }
+
         class Bridge : public rclcpp::Node
         {
         public:
@@ -57,6 +80,36 @@ namespace drone
                 fps = declare_parameter("camera.fps", 20.);
                 imu_hz = declare_parameter("imu.hz", 500.);
                 camera_enabled = declare_parameter("camera.enabled", true);
+                stereo_fps=declare_parameter("camera.stereo_fps",fps);
+                mono_fps=declare_parameter("camera.mono_fps",fps);
+                legacy_topics=declare_parameter("camera.publish_legacy_topics",true);
+                legacy_depth=declare_parameter("camera.publish_depth",true);
+                publish_truth_tf=declare_parameter("ground_truth.publish_tf",false);
+                tof_enabled=declare_parameter("tof.enabled",true);
+                tof_hz=declare_parameter("tof.hz",15.);
+                rig_config=RigConfig::Default();
+                rig_config.base_body=declare_parameter("rig.base_body",rig_config.base_body);
+                const char* prefixes[]={"rig.stereo.left","rig.stereo.right","rig.mono"};
+                for(int i=0;i<3;++i) {
+                    const std::string prefix=prefixes[i];
+                    camera_on[i]=declare_parameter(prefix+".enabled",true);
+                    rig_config.cameras[i].name=declare_parameter(prefix+".camera",rig_config.cameras[i].name);
+                    ReadPose(prefix,rig_config.cameras[i].pose);
+                }
+                double sfov=declare_parameter("rig.stereo.fovy_deg",80.);
+                rig_config.cameras[0].fovy_deg=rig_config.cameras[1].fovy_deg=sfov;
+                rig_config.cameras[2].fovy_deg=declare_parameter("rig.mono.fovy_deg",80.);
+                rig_config.tof_site=declare_parameter("rig.tof.site",rig_config.tof_site);
+                ReadPose("rig.tof",rig_config.tof_pose);
+                rig_config.tof_rows=declare_parameter("tof.rows",8);
+                rig_config.tof_cols=declare_parameter("tof.cols",8);
+                rig_config.tof_fov_x_deg=declare_parameter("tof.fov_x_deg",45.);
+                rig_config.tof_fov_y_deg=declare_parameter("tof.fov_y_deg",45.);
+                rig_config.tof_min_range=declare_parameter("tof.min_range",.05);
+                rig_config.tof_max_range=declare_parameter("tof.max_range",4.);
+                rig_config.tof_include_visual_geoms=declare_parameter("tof.include_visual_geoms",false);
+                for(double rate:{stereo_fps,mono_fps,tof_hz})
+                    if(!std::isfinite(rate)||rate<=0||rate>500)throw std::invalid_argument("Sensor rates must be finite and in (0,500] Hz");
                 for (int i = 0; i < 4; i++)
                 {
                     const char* names[] = {"roll", "pitch", "yaw", "throttle"};
@@ -70,7 +123,6 @@ namespace drone
                 mode_button = declare_parameter("joy.mode_button", -1);
                 width = std::clamp(width, 64, 1920);
                 height = std::clamp(height, 48, 1080);
-                fps = std::clamp(fps, 1., 60.);
                 imu_hz = std::clamp(imu_hz, 1., 500.);
                 deadzone = std::clamp(deadzone, 0., .5);
                 auto sensor_qos = rclcpp::SensorDataQoS().keep_last(5);
@@ -87,6 +139,17 @@ namespace drone
                 gray = create_publisher<sensor_msgs::msg::Image>("/camera/gray/image_raw", sensor_qos);
                 depth = create_publisher<sensor_msgs::msg::Image>("/camera/depth/image_raw", sensor_qos);
                 info = create_publisher<sensor_msgs::msg::CameraInfo>("/camera/camera_info", sensor_qos);
+                const char* topics[]={"/sensors/stereo/left","/sensors/stereo/right","/sensors/mono"};
+                for(int i=0;i<3;++i) {
+                    std::string prefix=topics[i];
+                    cameras[i].gray=create_publisher<sensor_msgs::msg::Image>(prefix+"/image_raw",sensor_qos);
+                    cameras[i].color=create_publisher<sensor_msgs::msg::Image>(prefix+"/image_color",sensor_qos);
+                    cameras[i].info=create_publisher<sensor_msgs::msg::CameraInfo>(prefix+"/camera_info",sensor_qos);
+                }
+                tof_range=create_publisher<sensor_msgs::msg::Image>("/sensors/tof/range",sensor_qos);
+                tof_valid=create_publisher<sensor_msgs::msg::Image>("/sensors/tof/valid",sensor_qos);
+                tof_info=create_publisher<sensor_msgs::msg::CameraInfo>("/sensors/tof/camera_info",sensor_qos);
+                tof_points=create_publisher<sensor_msgs::msg::PointCloud2>("/sensors/tof/points",sensor_qos);
                 tf = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
                 static_tf = std::make_unique<tf2_ros::StaticTransformBroadcaster>(*this);
                 subs.push_back(create_subscription<sensor_msgs::msg::Joy>(
@@ -117,6 +180,14 @@ namespace drone
                 Service("~/mode_offboard", [] { return RequestMode(Mode::Offboard); });
                 RCLCPP_INFO(get_logger(),
                             "PX4 1.14 control cores; messages require px4_msgs release/1.14. Startup disarmed.");
+            }
+
+            void ReadPose(const std::string& prefix,SensorPose& pose)
+            {
+                auto p=declare_parameter(prefix+".position",std::vector<double>(pose.position.begin(),pose.position.end()));
+                auto q=declare_parameter(prefix+".quaternion_xyzw",std::vector<double>(pose.quaternion_xyzw.begin(),pose.quaternion_xyzw.end()));
+                if(p.size()!=3||q.size()!=4)throw std::invalid_argument(prefix+": position needs 3 values, quaternion_xyzw needs 4");
+                std::copy(p.begin(),p.end(),pose.position.begin());std::copy(q.begin(),q.end(),pose.quaternion_xyzw.begin());
             }
 
             template <class F>
@@ -200,45 +271,55 @@ namespace drone
                 buttons_initialized = true;
             }
 
-            void Loaded(const mjModel* m, const mjData* d)
+            void Loaded(mjModel* m, mjData* d)
             {
+                rig.Configure(m,d,rig_config);
                 generation.fetch_add(1);
                 last_imu = last_state = last_clock = -1;
-                next_imu = 0;
-                imu_dt = 0;
-                sum_gyro.fill(0);
-                sum_acc.fill(0);
-                last_us = 0;
-                int b = mj_name2id(m, mjOBJ_BODY, "drone"), i = mj_name2id(m, mjOBJ_SITE, "imu"), cam = mj_name2id(
-                        m, mjOBJ_CAMERA, "front");
-                if (b < 0 || i < 0 || cam < 0)return;
+                next_imu = 0;imu_dt = 0;
+                sum_gyro.fill(0);sum_acc.fill(0);last_us = 0;
+                tof_clock.Reset();
+                int imu_site=mj_name2id(m,mjOBJ_SITE,"imu");
+                if(imu_site<0)throw std::invalid_argument("Missing imu site");
                 std::vector<geometry_msgs::msg::TransformStamped> frames;
-                geometry_msgs::msg::TransformStamped ti;
-                ti.header.stamp = Stamp(d->time);
-                ti.header.frame_id = "base_link";
-                ti.child_frame_id = "imu_link";
-                ti.transform.translation.x = m->site_pos[3 * i];
-                ti.transform.translation.y = m->site_pos[3 * i + 1];
-                ti.transform.translation.z = m->site_pos[3 * i + 2];
-                ti.transform.rotation.w = m->site_quat[4 * i];
-                ti.transform.rotation.x = m->site_quat[4 * i + 1];
-                ti.transform.rotation.y = m->site_quat[4 * i + 2];
-                ti.transform.rotation.z = m->site_quat[4 * i + 3];
-                frames.push_back(ti);
-                geometry_msgs::msg::TransformStamped tc;
-                tc.header = ti.header;
-                tc.child_frame_id = "camera_optical_frame";
-                tc.transform.translation.x = m->cam_pos[3 * cam];
-                tc.transform.translation.y = m->cam_pos[3 * cam + 1];
-                tc.transform.translation.z = m->cam_pos[3 * cam + 2];
-                mjtNum flip[4] = {0, 1, 0, 0}, q[4];
-                mju_mulQuat(q, m->cam_quat + 4 * cam, flip);
-                tc.transform.rotation.w = q[0];
-                tc.transform.rotation.x = q[1];
-                tc.transform.rotation.y = q[2];
-                tc.transform.rotation.z = q[3];
-                frames.push_back(tc);
+                auto append=[&](const std::string& child,const SensorPose& p,const std::string& parent="base_link") {
+                    geometry_msgs::msg::TransformStamped t;
+                    t.header.stamp=Stamp(d->time);t.header.frame_id=parent;t.child_frame_id=child;
+                    t.transform.translation.x=p.position[0];t.transform.translation.y=p.position[1];t.transform.translation.z=p.position[2];
+                    t.transform.rotation.x=p.quaternion_xyzw[0];t.transform.rotation.y=p.quaternion_xyzw[1];
+                    t.transform.rotation.z=p.quaternion_xyzw[2];t.transform.rotation.w=p.quaternion_xyzw[3];frames.push_back(t);
+                };
+                auto ip=rig.SiteExtrinsic(m,d,imu_site);append("imu_link",ip);
+                mjtNum iq[4]={ip.quaternion_xyzw[3],ip.quaternion_xyzw[0],ip.quaternion_xyzw[1],ip.quaternion_xyzw[2]};
+                mju_quat2Mat(imu_to_base.data(),iq);
+                for(int i=0;i<3;++i)append(camera_frames[i],rig.CameraExtrinsic(d,i));
+                append("tof_optical_frame",rig.SiteExtrinsic(m,d,mj_name2id(m,mjOBJ_SITE,rig_config.tof_site.c_str())));
+                if(legacy_topics)append("camera_optical_frame",SensorPose{},camera_frames[0]);
                 static_tf->sendTransform(frames);
+                RCLCPP_INFO(get_logger(),"Sensor rig ready: stereo baseline %.4f m, mono + %dx%d ToF. Extrinsics on /tf_static.",
+                            rig.StereoBaseline(),rig_config.tof_cols,rig_config.tof_rows);
+            }
+
+            void PublishTof(const TofFrame& f)
+            {
+                const std::string frame="tof_optical_frame";
+                tof_range->publish(Image(frame,f.time,f.cols,f.rows,"32FC1",4*f.cols,f.ranges.data(),4*f.ranges.size()));
+                tof_valid->publish(Image(frame,f.time,f.cols,f.rows,"mono8",f.cols,f.valid.data(),f.valid.size()));
+                tof_info->publish(CameraInfo(frame,f.time,f.cols,f.rows,f.fx,f.fy,f.cx,f.cy));
+                sensor_msgs::msg::PointCloud2 cloud;
+                cloud.header.stamp=Stamp(f.time);cloud.header.frame_id=frame;cloud.width=f.cols;cloud.height=f.rows;
+                cloud.is_bigendian=false;cloud.is_dense=std::all_of(f.valid.begin(),f.valid.end(),[](uint8_t v){return v!=0;});
+                cloud.point_step=16;cloud.row_step=cloud.point_step*f.cols;cloud.data.resize(cloud.row_step*f.rows);
+                const char* names[]={"x","y","z","range"};
+                for(int j=0;j<4;++j) {
+                    sensor_msgs::msg::PointField field;field.name=names[j];field.offset=4*j;
+                    field.datatype=sensor_msgs::msg::PointField::FLOAT32;field.count=1;cloud.fields.push_back(field);
+                }
+                for(size_t q=0;q<f.points.size();++q) {
+                    float point[4]={f.points[q][0],f.points[q][1],f.points[q][2],f.ranges[q]};
+                    std::memcpy(cloud.data.data()+16*q,point,sizeof(point));
+                }
+                tof_points->publish(cloud);
             }
 
             void Observe(const mjModel* m, mjData* d)
@@ -262,7 +343,8 @@ namespace drone
                 rosgraph_msgs::msg::Clock c;
                 c.clock = stamp;
                 clock_pub->publish(c);
-                int b = mj_name2id(m, mjOBJ_BODY, "drone"), gyro = mj_name2id(m, mjOBJ_SENSOR, "gyro"), acc =
+                if(tof_enabled && rig.Ready() && tof_clock.Due(d->time,tof_hz))PublishTof(rig.SampleTof(m,d));
+                int b = rig.BaseBody(), gyro = mj_name2id(m, mjOBJ_SENSOR, "gyro"), acc =
                         mj_name2id(m, mjOBJ_SENSOR, "accel");
                 if (b < 0 || gyro < 0 || acc < 0)return;
                 const auto* gyro_sample = d->sensordata + m->sensor_adr[gyro];
@@ -285,11 +367,9 @@ namespace drone
                         a[k] = sum_acc[k] / imu_dt;
                     }
                     // gyro/accel measurements are in the same imu site frame. Rotate into body before FRD conversion.
-                    int site = m->sensor_objid[gyro];
-                    mjtNum rot[9], gb[3], ab[3];
-                    mju_quat2Mat(rot, m->site_quat + 4 * site);
-                    mju_mulMatVec(gb, rot, g, 3, 3);
-                    mju_mulMatVec(ab, rot, a, 3, 3);
+                    mjtNum gb[3], ab[3];
+                    mju_mulMatVec(gb, imu_to_base.data(), g, 3, 3);
+                    mju_mulMatVec(ab, imu_to_base.data(), a, 3, 3);
                     for (int k = 0; k < 3; k++)
                     {
                         s.gyro_rad[k] = float((k ? -1 : 1) * gb[k]);
@@ -362,7 +442,10 @@ namespace drone
                     transform.transform.rotation.x = d->xquat[4 * b + 1];
                     transform.transform.rotation.y = d->xquat[4 * b + 2];
                     transform.transform.rotation.z = d->xquat[4 * b + 3];
-                    tf->sendTransform(transform);
+                    if(publish_truth_tf) {
+                        auto truth_transform=transform;truth_transform.child_frame_id="ground_truth_base_link";
+                        tf->sendTransform(truth_transform);
+                    }
                     nav_msgs::msg::Odometry od;
                     od.header = transform.header;
                     od.child_frame_id = "base_link";
@@ -385,50 +468,30 @@ namespace drone
 
             void Render(const mjModel* m, mjData* d, mjrContext* viewer)
             {
-                if (!camera_enabled)return;
-                int gen = generation.load();
-                if (gen != render_generation)
-                {
-                    renderer.Release();
-                    render_generation = gen;
-                    last_camera = -1;
+                if (!camera_enabled || !rig.Ready())return;
+                int gen=generation.load();
+                if(gen!=render_generation) {
+                    renderer.Release();render_generation=gen;stereo_clock.Reset();mono_clock.Reset();
                 }
-                if (d->time < last_camera)last_camera = -1;
-                if (last_camera >= 0 && d->time - last_camera < 1 / fps - 1e-8)return;
-                CameraFrame f;
-                if (renderer.Render(m, d, width, height, f))
-                {
-                    auto image = [&](const char* enc, int step, const void* data, size_t bytes)
-                    {
-                        sensor_msgs::msg::Image i;
-                        i.header.stamp = Stamp(f.time);
-                        i.header.frame_id = "camera_optical_frame";
-                        i.width = f.width;
-                        i.height = f.height;
-                        i.encoding = enc;
-                        i.step = step;
-                        i.is_bigendian = false;
-                        i.data.resize(bytes);
-                        std::memcpy(i.data.data(), data, bytes);
-                        return i;
-                    };
-                    rgb->publish(image("rgb8", f.width * 3, f.rgb.data(), f.rgb.size()));
-                    gray->publish(image("mono8", f.width, f.gray.data(), f.gray.size()));
-                    depth->publish(image("32FC1", f.width * 4, f.depth.data(), f.depth.size() * sizeof(float)));
-                    sensor_msgs::msg::CameraInfo ci;
-                    ci.header.stamp = Stamp(f.time);
-                    ci.header.frame_id = "camera_optical_frame";
-                    ci.width = f.width;
-                    ci.height = f.height;
-                    ci.distortion_model = "plumb_bob";
-                    ci.d = {0, 0, 0, 0, 0};
-                    ci.k = {f.fx, 0, f.cx, 0, f.fy, f.cy, 0, 0, 1};
-                    ci.r = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-                    ci.p = {f.fx, 0, f.cx, 0, 0, f.fy, f.cy, 0, 0, 0, 1, 0};
-                    info->publish(ci);
-                    last_camera = d->time;
+                bool stereo_due=stereo_clock.Due(d->time,stereo_fps);
+                bool mono_due=mono_clock.Due(d->time,mono_fps);
+                for(int index=0;index<3;++index) {
+                    if(!camera_on[index] || !(index==2?mono_due:stereo_due))continue;
+                    CameraFrame f;
+                    if(!renderer.Render(m,d,width,height,f,rig.CameraId(index)))continue;
+                    const auto& frame=camera_frames[index];
+                    auto gray_image=Image(frame,f.time,f.width,f.height,"mono8",f.width,f.gray.data(),f.gray.size());
+                    auto color_image=Image(frame,f.time,f.width,f.height,"rgb8",3*f.width,f.rgb.data(),f.rgb.size());
+                    auto ci=CameraInfo(frame,f.time,f.width,f.height,f.fx,f.fy,f.cx,f.cy,index==1?-f.fx*rig.StereoBaseline():0);
+                    cameras[index].gray->publish(gray_image);cameras[index].color->publish(color_image);cameras[index].info->publish(ci);
+                    if(index==0&&legacy_topics) {
+                        gray_image.header.frame_id=color_image.header.frame_id=ci.header.frame_id="camera_optical_frame";
+                        gray->publish(gray_image);rgb->publish(color_image);info->publish(ci);
+                        if(legacy_depth)depth->publish(Image("camera_optical_frame",f.time,f.width,f.height,"32FC1",
+                                                           4*f.width,f.depth.data(),4*f.depth.size()));
+                    }
                 }
-                mjr_setBuffer(mjFB_WINDOW, viewer);
+                if(viewer)mjr_setBuffer(mjFB_WINDOW,viewer);
             }
 
             void ReleaseCamera() { renderer.Release(); }
@@ -436,6 +499,22 @@ namespace drone
         private:
             int width, height, axes[4], arm_button, mode_button;
             double sign[4], fps, imu_hz, deadzone;
+            double stereo_fps=30,mono_fps=30,tof_hz=15;
+            bool legacy_topics=true,legacy_depth=true,publish_truth_tf=false,tof_enabled=true;
+            std::array<bool,3> camera_on{true,true,true};
+            const std::array<std::string,3> camera_frames{"stereo_left_optical_frame","stereo_right_optical_frame","mono_optical_frame"};
+            struct CameraPublishers {
+                rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr gray,color;
+                rclcpp::Publisher<sensor_msgs::msg::CameraInfo>::SharedPtr info;
+            };
+            std::array<CameraPublishers,3> cameras;
+            RigConfig rig_config;
+            SensorRig rig;
+            SampleClock stereo_clock,mono_clock,tof_clock;
+            std::array<mjtNum,9> imu_to_base{};
+            rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr tof_range,tof_valid;
+            rclcpp::Publisher<sensor_msgs::msg::CameraInfo>::SharedPtr tof_info;
+            rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr tof_points;
             bool camera_enabled, buttons_initialized = false, last_arm = false, last_mode = false;
             double last_imu = -1, last_state = -1, last_clock = -1, last_camera = -1, next_imu = 0, imu_dt = 0;
             std::array<double, 3> sum_gyro{}, sum_acc{};
@@ -502,7 +581,7 @@ namespace drone
         rclcpp::shutdown();
     }
 
-    void RuntimeModelLoaded(const mjModel* m, mjData* d) { if (bridge)bridge->Loaded(m, d); }
+    void RuntimeModelLoaded(mjModel* m, mjData* d) { if (bridge)bridge->Loaded(m, d); }
 
     void AfterStep(const mjModel* m, mjData* d)
     {

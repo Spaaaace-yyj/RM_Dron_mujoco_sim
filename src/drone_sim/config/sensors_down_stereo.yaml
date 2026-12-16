@@ -1,0 +1,18 @@
+drone_sim:
+  ros__parameters:
+    # Same topic/frame identities; downward stereo, forward independent mono.
+    rig.stereo.fovy_deg: 80.0
+    rig.stereo.left.position: [0.0, 0.03, -0.045]
+    rig.stereo.left.quaternion_xyzw: [0.7071067811865476, -0.7071067811865476, 0.0, 0.0]
+    rig.stereo.right.position: [0.0, -0.03, -0.045]
+    rig.stereo.right.quaternion_xyzw: [0.7071067811865476, -0.7071067811865476, 0.0, 0.0]
+    rig.mono.fovy_deg: 80.0
+    rig.mono.position: [0.10, 0.0, 0.0]
+    rig.mono.quaternion_xyzw: [-0.5, 0.5, -0.5, 0.5]
+    rig.tof.position: [0.035, 0.0, -0.045]
+    rig.tof.quaternion_xyzw: [0.7071067811865476, -0.7071067811865476, 0.0, 0.0]
+    camera.stereo_fps: 30.0
+    camera.mono_fps: 30.0
+    tof.enabled: true
+    tof.hz: 15.0
+    ground_truth.publish_tf: false

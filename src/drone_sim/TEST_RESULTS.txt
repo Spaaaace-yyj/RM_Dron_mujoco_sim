@@ -1,3 +1,15 @@
+2026-12-16 — 三相机/ToF 当前修订验证
+
+本地环境 Debian 13、MuJoCo 3.3.7、GCC 14.2、Mesa EGL。
+1. ENABLE_ROS2=OFF / BUILD_VIEWER=OFF 的 C++ 构建通过。
+2. CTest 4/4 通过，无跳过：多场景几何/量程/布局/时钟、实际 EGL 三相机视差及嵌套支架、两项原控制回归。
+3. ROS2 启动脚本和参数 YAML 已做语法、数组长度/类型检查。
+4. 真实 ROS2 Humble 构建与消息集成由 .github/workflows/sensor-rig.yml 执行；此记录不将未执行的 ROS 测试标记为通过。
+5. 已增加 scripts/check_sensor_rig.py，只读检查三相机、同步、标定、静态 TF、ToF 点云/图像一致性。
+6. 本轮仍为理想相机和中心射线 ToF，没有声称完成曝光模糊/碰撞饱和或估计反馈闭环测试。
+
+以下是原 0.2.0 版本的历史记录，不代表本修订已重新执行全部 ROS/桌面测试：
+
 drone_sim 0.2.0 — 验证记录
 MuJoCo: 3.3.7 pip 动态库及官方头文件
 PX4: v1.14.3 原始 PositionControl / AttitudeControl / RateControl

@@ -9,10 +9,15 @@ MuJoCo 3.3.7，Ubuntu 22.04，C++17。独立项目，复用官方 simulate 常�
 - PX4 风格 `px4_msgs` 输入和 SensorCombined/姿态/位置/状态/命令应答输出。
 - Jumper T14 USB Joystick → ROS `/joy` → 姿态、偏航、手动油门。
 - 30×30 米障碍场景：箱体、墙、柱体和视觉标记。
-- RGB、灰度、米制深度、CameraInfo；IMU；相机和 IMU 外参 TF；真值里程计和动态 TF。
+- 一组同步双目、一个独立单目、下视 8×8 ToF、原有 IMU；CameraInfo 和刚性外参静态 TF。
+- 默认前视双目 + 下视单目，可通过 YAML 换为下视双目 + 前视单目；ToF 输出射线距离、有效图与有序点云。
 - `/clock` 统一仿真时间。
 
 **这是嵌入 PX4 控制算法的仿真器，不是完整 PX4 SITL。**状态来自 MuJoCo 真值，不运行 PX4 EKF、Commander、uORB 调度、参数服务、MAVLink、飞控故障检测或完整控制分配模块。ROS2 暴露的是明确列出的兼容接口子集，不能据此验证完整 PX4 的行为。
+
+## 三相机与 ToF（2026-12-16）
+
+传感器话题不绑定安装方向。默认 60 mm 前视双目、下视单目和下视 ToF；外参经 `/tf_static` 发布，支持刚性子支架。完整话题、布局切换和检查方法见 [传感器接口](src/drone_sim/docs/SENSOR_RIG.md)。
 
 ## 1. 环境与编译
 
@@ -53,6 +58,7 @@ ros2 launch drone_sim sim.launch.py joy:=false
 ros2 launch drone_sim sim.launch.py joy_device:=1
 ros2 launch drone_sim sim.launch.py config:=/绝对路径/my_sim.yaml
 ros2 launch drone_sim sim.launch.py scene:=/绝对路径/scene.xml
+ros2 launch drone_sim sim.launch.py sensors:=$(ros2 pkg prefix --share drone_sim)/config/sensors_down_stereo.yaml
 ```
 
 普通 CMake 也可：先 source ROS 和 px4_msgs 的安装环境，再 `cmake -S . -B build -DCONDA_PYTHON=...`。不使用 ROS2 时传 `-DENABLE_ROS2=OFF`；只测核心传 `-DBUILD_VIEWER=OFF -DENABLE_ROS2=OFF`。新版请使用新的构建目录，不复用之前 CLion 的 CMake 缓存。压缩包源码时间戳已统一设为过去的时间，避免未来时间戳造成 Ninja 重复生成。
@@ -141,9 +147,13 @@ ros2 run drone_sim offboard_demo.py --ros-args \
 | /fmu/out/vehicle_local_position | px4_msgs/VehicleLocalPosition，NED 真值 | 50 Hz |
 | /fmu/out/vehicle_status | px4_msgs/VehicleStatus，简化模式/解锁状态 | 50 Hz |
 | /imu/data | sensor_msgs/Imu，imu_link | 500 Hz |
-| /camera/rgb/image_raw | sensor_msgs/Image，rgb8 | 至多 20 Hz |
-| /camera/gray/image_raw | sensor_msgs/Image，mono8 | 至多 20 Hz |
-| /camera/depth/image_raw | sensor_msgs/Image，32FC1，米 | 至多 20 Hz |
+| /sensors/stereo/left/image_raw、right/image_raw | sensor_msgs/Image，mono8，同步双目 | 请求 30 Hz |
+| /sensors/mono/image_raw | sensor_msgs/Image，mono8，独立单目 | 请求 30 Hz |
+| /sensors/tof/range、valid | 8×8 Image，32FC1 米制射线距离 / mono8 有效图 | 15 Hz |
+| /sensors/tof/points | PointCloud2，8×8，tof_optical_frame | 15 Hz |
+| /camera/rgb/image_raw（左目兼容别名） | sensor_msgs/Image，rgb8 | 随左目 |
+| /camera/gray/image_raw（左目兼容别名） | sensor_msgs/Image，mono8 | 随左目 |
+| /camera/depth/image_raw（左目调试深度） | sensor_msgs/Image，32FC1，光轴深度，米 | 随左目 |
 | /camera/camera_info | sensor_msgs/CameraInfo | 与图像一致 |
 | /ground_truth/odometry | nav_msgs/Odometry，map / base_link | 50 Hz |
 | /clock、/tf、/tf_static | 仿真时间、动态与静态 TF | 随物理状态 |
@@ -156,9 +166,11 @@ IMU gyro/accel 按采样区间累积平均，SensorCombined 的 integral_dt 为�
 
 深度是**相机光轴 Z 方向距离**，不是欧氏射线长度；无返回为 +Inf。RGB、灰度、深度同视角同时间戳且已上下翻转为 ROS 图像方向。针孔相机无畸变，不模拟曝光、卷帘或 RealSense IR。相机由 viewer 主线程离屏渲染，实际帧率也受 GPU、viewer 刷新和仿真速度限制；关闭 viewer 的独立 headless 测试不发布图像。
 
-TF：`map → base_link → imu_link`，以及 `base_link → camera_optical_frame`。外参从 XML 的 site/camera 位姿读取，默认 IMU 在机体原点；相机在机体前方 0.08 米，光学坐标 X 右、Y 下、Z 前。默认相机相对 base_link 的四元数 xyzw 为 `(-0.5,0.5,-0.5,0.5)`。两个传感器直接固定在 drone body；把它们移到子 body 时，需要扩展当前外参读取逻辑。
+外参通过 `/tf_static` 从 `base_link` 发布到 `imu_link`、`stereo_left_optical_frame`、`stereo_right_optical_frame`、`mono_optical_frame`、`tof_optical_frame`。YAML 位置单位米，四元数为 ROS xyzw，表示 optical 到 FLU 的旋转。支持刚性多级子 body，不支持带活动关节的传感器支架。
 
-接 VINS 优先用 `/imu/data` 和 `/camera/gray/image_raw`，结合 TF 配置外参。真值 Odometry 仅作评估，不代表视觉定位结果。
+真值动态 TF 默认关闭，`ground_truth.publish_tf=true` 时只发布 `map → ground_truth_base_link`，避免与估计器抢占 `base_link`。IMU 和双目/单目间外参可以直接查询静态 TF。
+
+原 `/camera/*` 是双目左相机的兼容别名，`camera_optical_frame` 是左 optical frame 的恒等子 frame。算法输入建议使用 `/sensors/*`；原 `/camera/depth/image_raw` 是调试真值深度，不作为 RAVIRO 输入。
 
 查看：
 

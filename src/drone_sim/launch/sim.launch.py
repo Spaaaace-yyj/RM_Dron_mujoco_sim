@@ -11,10 +11,12 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('scene', default_value=share + '/scenes/arena.xml'),
         DeclareLaunchArgument('config', default_value=share + '/config/sim.yaml'),
+        DeclareLaunchArgument('sensors', default_value=share + '/config/sensors_front_stereo.yaml'),
         DeclareLaunchArgument('joy', default_value='true'),
         DeclareLaunchArgument('joy_device', default_value='0'),
         Node(package='drone_sim', executable='drone_sim', name='drone_sim',
-             arguments=[LaunchConfiguration('scene')], parameters=[LaunchConfiguration('config')], output='screen'),
+             arguments=[LaunchConfiguration('scene')],
+             parameters=[LaunchConfiguration('config'), LaunchConfiguration('sensors')], output='screen'),
         Node(package='joy', executable='joy_node', name='joy_node',
              parameters=[{'device_id': ParameterValue(LaunchConfiguration('joy_device'), value_type=int),
                           'deadzone': 0.0, 'autorepeat_rate': 50.0}],

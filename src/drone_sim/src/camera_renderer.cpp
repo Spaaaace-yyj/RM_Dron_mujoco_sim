@@ -23,10 +23,11 @@ namespace drone
         model_ = nullptr;
     }
 
-    bool CameraRenderer::Render(const mjModel* m, mjData* d, int w, int h, CameraFrame& f)
+    bool CameraRenderer::Render(const mjModel* m, mjData* d, int w, int h, CameraFrame& f, int camera)
     {
-        int camera = mj_name2id(m, mjOBJ_CAMERA, "front");
-        if (camera < 0)return false;
+        if (camera < 0)camera = mj_name2id(m, mjOBJ_CAMERA, "stereo_left");
+        if (camera < 0)camera = mj_name2id(m, mjOBJ_CAMERA, "front"); // Legacy custom scenes.
+        if (camera < 0 || camera >= m->ncam || w <= 0 || h <= 0)return false;
         if (!valid_ || model_ != m || width_ != w || height_ != h)
         {
             Release();

@@ -19,7 +19,7 @@ namespace drone
  public:
   CameraRenderer();
   ~CameraRenderer() = default; // GL resources must be released explicitly on the context's thread.
-  bool Render(const mjModel*, mjData*, int width, int height, CameraFrame&);
+  bool Render(const mjModel*, mjData*, int width, int height, CameraFrame&, int camera_id = -1);
   void Release();
 
  private:

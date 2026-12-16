@@ -26,7 +26,10 @@
       <geom type="capsule" fromto="-0.12 -0.12 0 0.12 0.12 0" size="0.012" mass="0" rgba="0.3 0.3 0.3 1" />
       <geom type="capsule" fromto="-0.12 0.12 0 0.12 -0.12 0" size="0.012" mass="0" rgba="0.3 0.3 0.3 1" />
       <site name="imu" pos="0 0 0" size="0.008" />
-      <camera name="front" pos="0.08 0 0" xyaxes="0 -1 0 0 0 1" fovy="80" />
+      <camera name="stereo_left" pos="0.10 0.03 0" xyaxes="0 -1 0 0 0 1" fovy="80"/>
+      <camera name="stereo_right" pos="0.10 -0.03 0" xyaxes="0 -1 0 0 0 1" fovy="80"/>
+      <camera name="mono" pos="0 0 -0.045" xyaxes="0 -1 0 1 0 0" fovy="80"/>
+      <site name="tof" pos="0.035 0 -0.045" quat="0 0.7071067811865476 -0.7071067811865476 0" size="0.004" rgba="0.8 0.2 0.8 0.7"/>
       <geom name="rotor_visual_1" type="cylinder" pos="0.12 0.12 0.015" size="0.045 0.003" mass="0" contype="0" conaffinity="0" rgba="0.9 0.3 0.1 0.7" />
       <site name="rotor_site_1" pos="0.12 0.12 0" size="0.006" />
       <geom name="rotor_visual_2" type="cylinder" pos="-0.12 0.12 0.015" size="0.045 0.003" mass="0" contype="0" conaffinity="0" rgba="0.2 0.2 0.2 0.7" />

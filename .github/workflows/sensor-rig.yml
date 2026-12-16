@@ -1,0 +1,42 @@
+name: Sensor rig and ROS2 Humble
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  sensors:
+    runs-on: ubuntu-22.04
+    container: ros:humble-ros-base-jammy
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      MUJOCO_GL: egl
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y build-essential cmake libglfw3-dev libegl1-mesa-dev libgl1-mesa-dev python3-pip python3-colcon-common-extensions ros-humble-tf2-ros ros-humble-tf2-msgs ros-humble-sensor-msgs ros-humble-nav-msgs ros-humble-geometry-msgs ros-humble-rosgraph-msgs ros-humble-std-srvs ros-humble-joy
+          python3 -m pip install mujoco==3.3.7
+      - name: Build actual ROS bridge and messages
+        shell: bash
+        run: |
+          source /opt/ros/humble/setup.bash
+          colcon build --packages-up-to drone_sim --parallel-workers 2 --cmake-args -DCMAKE_BUILD_TYPE=Release -DCONDA_PYTHON=/usr/bin/python3 -DBUILD_ROS_TEST_RUNNER=ON
+      - name: Geometry, EGL image and flight control tests
+        shell: bash
+        run: |
+          source install/setup.bash
+          colcon test --packages-select drone_sim --event-handlers console_direct+
+          colcon test-result --verbose
+      - name: ROS message, stereo synchronization, ToF and static TF integration
+        shell: bash
+        run: |
+          source install/setup.bash
+          for layout in front down; do
+            python3 src/drone_sim/tests/run_egl_integration.py build/drone_sim/libros_integration_runner.so --duration 16 --sensors "src/drone_sim/config/sensors_${layout}_stereo.yaml" &
+            runner_pid=$!
+            trap 'kill "$runner_pid" 2>/dev/null || true' EXIT
+            python3 src/drone_sim/scripts/check_sensor_rig.py --timeout 14 --layout "$layout"
+            wait "$runner_pid"
+            trap - EXIT
+          done

@@ -6,7 +6,7 @@
  <license>Apache-2.0</license><license>BSD-3-Clause</license>
  <buildtool_depend>ament_cmake</buildtool_depend>
  <depend>rclcpp</depend><depend>sensor_msgs</depend><depend>nav_msgs</depend><depend>geometry_msgs</depend>
- <depend>rosgraph_msgs</depend><depend>std_srvs</depend><depend>tf2_ros</depend><depend>px4_msgs</depend>
+ <depend>rosgraph_msgs</depend><depend>std_srvs</depend><depend>tf2_ros</depend><depend>tf2_msgs</depend><depend>px4_msgs</depend>
  <exec_depend>rclpy</exec_depend><exec_depend>joy</exec_depend><exec_depend>launch_ros</exec_depend><exec_depend>ament_index_python</exec_depend>
  <export><build_type>ament_cmake</build_type></export>
 </package>

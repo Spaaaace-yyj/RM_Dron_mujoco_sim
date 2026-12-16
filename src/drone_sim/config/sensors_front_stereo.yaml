@@ -1,0 +1,37 @@
+drone_sim:
+  ros__parameters:
+    # Pose convention: sensor optical (X right, Y down, Z forward) -> base_link FLU.
+    # These parameters physically move the MJCF sensors, not just their TF labels.
+    # Quaternions are ROS [x,y,z,w]; position units are metres.
+    rig.base_body: drone
+    rig.stereo.fovy_deg: 80.0
+    rig.stereo.left.camera: stereo_left
+    rig.stereo.left.enabled: true
+    rig.stereo.left.position: [0.10, 0.03, 0.0]
+    rig.stereo.left.quaternion_xyzw: [-0.5, 0.5, -0.5, 0.5]
+    rig.stereo.right.camera: stereo_right
+    rig.stereo.right.enabled: true
+    rig.stereo.right.position: [0.10, -0.03, 0.0]
+    rig.stereo.right.quaternion_xyzw: [-0.5, 0.5, -0.5, 0.5]
+    rig.mono.camera: mono
+    rig.mono.enabled: true
+    rig.mono.fovy_deg: 80.0
+    rig.mono.position: [0.0, 0.0, -0.045]
+    rig.mono.quaternion_xyzw: [0.7071067811865476, -0.7071067811865476, 0.0, 0.0]
+    rig.tof.site: tof
+    rig.tof.position: [0.035, 0.0, -0.045]
+    rig.tof.quaternion_xyzw: [0.7071067811865476, -0.7071067811865476, 0.0, 0.0]
+    camera.stereo_fps: 30.0
+    camera.mono_fps: 30.0
+    camera.publish_legacy_topics: true
+    camera.publish_depth: true
+    tof.enabled: true
+    tof.hz: 15.0
+    tof.rows: 8
+    tof.cols: 8
+    tof.fov_x_deg: 45.0
+    tof.fov_y_deg: 45.0
+    tof.min_range: 0.05
+    tof.max_range: 4.0
+    tof.include_visual_geoms: false
+    ground_truth.publish_tf: false
