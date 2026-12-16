@@ -52,7 +52,13 @@ class RosProbe: public rclcpp::Node {
     cmd=create_publisher<px4_msgs::msg::VehicleCommand>("/fmu/in/vehicle_command",q);
     timer=create_wall_timer(std::chrono::milliseconds(50),[this]{Tick();});
   }
-  template<class M,class F>void Subscribe(const char* topic,const rclcpp::QoS& q,F f){subs.push_back(create_subscription<M>(topic,q,[f](typename M::ConstSharedPtr m){f(*m);}));}
+  template<class M,class F>void Subscribe(const char* topic,const rclcpp::QoS& q,F f){
+    rclcpp::SubscriptionOptions options;
+    // Humble IPC supports volatile durability only; latched static TF uses DDS.
+    if(q.get_rmw_qos_profile().durability!=RMW_QOS_POLICY_DURABILITY_VOLATILE)
+      options.use_intra_process_comm=rclcpp::IntraProcessSetting::Disable;
+    subs.push_back(create_subscription<M>(topic,q,[f](typename M::ConstSharedPtr m){f(*m);},options));
+  }
   double Elapsed()const{return std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();}
   bool Passed()const{return sensor_ok&&imu_ok&&info_ok&&image_ok[0]&&image_ok[1]&&image_ok[2]&&offboard_ok&&armed_ok&&ack_ok&&timeout_ok&&rc_ok&&rc_gate_ok&&rc_armed_ok&&rig_images[0]&&rig_images[1]&&rig_images[2]&&rig_sync&&rig_projection&&tof_image&&tof_cloud&&rig_tf;}
   void Report()const{std::printf("ROS intra-process: sensor=%d imu=%d images=%d%d%d info=%d RC=%d RC_high_throttle_gate=%d RC_arm=%d offboard=%d armed=%d ack=%d timeout=%d\n",sensor_ok,imu_ok,image_ok[0],image_ok[1],image_ok[2],info_ok,rc_ok,rc_gate_ok,rc_armed_ok,offboard_ok,armed_ok,ack_ok,timeout_ok);std::printf("rig images=%d%d%d sync=%d projection=%d ToF=%d/%d TF=%d\n",rig_images[0],rig_images[1],rig_images[2],rig_sync,rig_projection,tof_image,tof_cloud,rig_tf);}
