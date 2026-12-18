@@ -2,6 +2,7 @@
 #include "drone_controller.hpp"
 #include "camera_renderer.hpp"
 #include "sensor_rig.hpp"
+#include "imu_noise.hpp"
 #ifdef DRONE_ROS_INTEGRATION_TEST
 #include "ros_probe.hpp"
 #endif
@@ -79,6 +80,37 @@ namespace drone
                 height = declare_parameter("camera.height", 480);
                 fps = declare_parameter("camera.fps", 20.);
                 imu_hz = declare_parameter("imu.hz", 500.);
+                imu_noise_config.enabled = declare_parameter("imu.noise.enabled", imu_noise_config.enabled);
+                const int noise_seed = declare_parameter("imu.noise.seed", 0);
+                if (noise_seed < 0) throw std::invalid_argument("imu.noise.seed must be non-negative");
+                imu_noise_config.seed = static_cast<uint32_t>(noise_seed);
+                imu_noise_config.gyro_noise_density = declare_parameter(
+                    "imu.noise.gyro_noise_density", imu_noise_config.gyro_noise_density);
+                imu_noise_config.accel_noise_density = declare_parameter(
+                    "imu.noise.accel_noise_density", imu_noise_config.accel_noise_density);
+                imu_noise_config.gyro_turn_on_bias_std = declare_parameter(
+                    "imu.noise.gyro_turn_on_bias_std", imu_noise_config.gyro_turn_on_bias_std);
+                imu_noise_config.accel_turn_on_bias_std = declare_parameter(
+                    "imu.noise.accel_turn_on_bias_std", imu_noise_config.accel_turn_on_bias_std);
+                imu_noise_config.gyro_bias_instability = declare_parameter(
+                    "imu.noise.gyro_bias_instability", imu_noise_config.gyro_bias_instability);
+                imu_noise_config.accel_bias_instability = declare_parameter(
+                    "imu.noise.accel_bias_instability", imu_noise_config.accel_bias_instability);
+                imu_noise_config.gyro_bias_tau = declare_parameter(
+                    "imu.noise.gyro_bias_tau", imu_noise_config.gyro_bias_tau);
+                imu_noise_config.accel_bias_tau = declare_parameter(
+                    "imu.noise.accel_bias_tau", imu_noise_config.accel_bias_tau);
+                imu_noise_config.gyro_scale_error = declare_parameter(
+                    "imu.noise.gyro_scale_error", imu_noise_config.gyro_scale_error);
+                imu_noise_config.accel_scale_error = declare_parameter(
+                    "imu.noise.accel_scale_error", imu_noise_config.accel_scale_error);
+                imu_noise_config.gyro_quantization = declare_parameter(
+                    "imu.noise.gyro_quantization", imu_noise_config.gyro_quantization);
+                imu_noise_config.accel_quantization = declare_parameter(
+                    "imu.noise.accel_quantization", imu_noise_config.accel_quantization);
+                imu_noise_config.gyro_range = declare_parameter("imu.noise.gyro_range", imu_noise_config.gyro_range);
+                imu_noise_config.accel_range = declare_parameter("imu.noise.accel_range", imu_noise_config.accel_range);
+                imu_noise.Configure(imu_noise_config);
                 camera_enabled = declare_parameter("camera.enabled", true);
                 stereo_fps=declare_parameter("camera.stereo_fps",fps);
                 mono_fps=declare_parameter("camera.mono_fps",fps);
@@ -279,6 +311,7 @@ namespace drone
                 next_imu = 0;imu_dt = 0;
                 sum_gyro.fill(0);sum_acc.fill(0);last_us = 0;
                 tof_clock.Reset();
+                imu_noise.Reset();
                 int imu_site=mj_name2id(m,mjOBJ_SITE,"imu");
                 if(imu_site<0)throw std::invalid_argument("Missing imu site");
                 std::vector<geometry_msgs::msg::TransformStamped> frames;
@@ -331,6 +364,7 @@ namespace drone
                     imu_dt = 0;
                     sum_gyro.fill(0);
                     sum_acc.fill(0);
+                    imu_noise.Reset();
                     generation.fetch_add(1);
                 }
                 if (last_clock == d->time)return;
@@ -349,10 +383,12 @@ namespace drone
                 if (b < 0 || gyro < 0 || acc < 0)return;
                 const auto* gyro_sample = d->sensordata + m->sensor_adr[gyro];
                 const auto* acc_sample = d->sensordata + m->sensor_adr[acc];
+                double noisy_gyro[3], noisy_accel[3];
+                imu_noise.Apply(gyro_sample, acc_sample, sample_dt, noisy_gyro, noisy_accel);
                 for (int k = 0; k < 3; k++)
                 {
-                    sum_gyro[k] += gyro_sample[k] * sample_dt;
-                    sum_acc[k] += acc_sample[k] * sample_dt;
+                    sum_gyro[k] += noisy_gyro[k] * sample_dt;
+                    sum_acc[k] += noisy_accel[k] * sample_dt;
                 }
                 imu_dt += sample_dt;
                 if (d->time >= next_imu - 1e-8)
@@ -502,6 +538,8 @@ namespace drone
             double stereo_fps=30,mono_fps=30,tof_hz=15;
             bool legacy_topics=true,legacy_depth=true,publish_truth_tf=false,tof_enabled=true;
             std::array<bool,3> camera_on{true,true,true};
+            ImuNoiseConfig imu_noise_config;
+            MemsImuNoise imu_noise;
             const std::array<std::string,3> camera_frames{"stereo_left_optical_frame","stereo_right_optical_frame","mono_optical_frame"};
             struct CameraPublishers {
                 rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr gray,color;

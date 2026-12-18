@@ -5,6 +5,26 @@ drone_sim:
     camera.height: 480
     camera.fps: 30.0
     imu.hz: 500.0
+    # MEMS IMU error model; affects /imu/data and /fmu/out/sensor_combined only.
+    # Noise densities are continuous-time (per sqrt(Hz)), so they do not depend
+    # on imu.hz. Set imu.noise.enabled=false for the previous ideal IMU.
+    # seed 0 = new random biases each reset; set a fixed seed for reproducible runs.
+    imu.noise.enabled: true
+    imu.noise.seed: 0
+    imu.noise.gyro_noise_density: 2.4e-4      # rad/s/sqrt(Hz)
+    imu.noise.accel_noise_density: 1.72e-3    # m/s^2/sqrt(Hz)
+    imu.noise.gyro_turn_on_bias_std: 2.0e-3   # rad/s
+    imu.noise.accel_turn_on_bias_std: 5.0e-2  # m/s^2
+    imu.noise.gyro_bias_instability: 2.0e-4   # rad/s, Gauss-Markov stationary std
+    imu.noise.accel_bias_instability: 1.0e-2  # m/s^2
+    imu.noise.gyro_bias_tau: 60.0             # s
+    imu.noise.accel_bias_tau: 60.0            # s
+    imu.noise.gyro_scale_error: 2.0e-3        # relative std
+    imu.noise.accel_scale_error: 2.0e-3
+    imu.noise.gyro_quantization: 1.0e-3       # rad/s per LSB, 0 disables
+    imu.noise.accel_quantization: 5.0e-3      # m/s^2 per LSB, 0 disables
+    imu.noise.gyro_range: 34.9                # rad/s, <= 0 disables
+    imu.noise.accel_range: 157.0              # m/s^2, <= 0 disables
     # ROS joy axis indices are device/EdgeTX USB profile specific. Inspect /joy first.
     joy.axis.roll: 0
     joy.axis.pitch: 1

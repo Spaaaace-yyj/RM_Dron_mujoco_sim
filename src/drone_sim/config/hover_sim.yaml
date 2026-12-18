@@ -1,0 +1,40 @@
+drone_sim:
+  ros__parameters:
+    # VINS hover uses external state; config/sim.yaml retains legacy truth feedback.
+    feedback.external_odometry: true
+    feedback.timeout: 0.3
+    camera.enabled: true
+    camera.width: 640
+    camera.height: 480
+    camera.fps: 30.0
+    imu.hz: 500.0
+    # MEMS IMU error model; same defaults as config/sim.yaml.
+    imu.noise.enabled: true
+    imu.noise.seed: 0
+    imu.noise.gyro_noise_density: 2.4e-4
+    imu.noise.accel_noise_density: 1.72e-3
+    imu.noise.gyro_turn_on_bias_std: 2.0e-3
+    imu.noise.accel_turn_on_bias_std: 5.0e-2
+    imu.noise.gyro_bias_instability: 2.0e-4
+    imu.noise.accel_bias_instability: 1.0e-2
+    imu.noise.gyro_bias_tau: 60.0
+    imu.noise.accel_bias_tau: 60.0
+    imu.noise.gyro_scale_error: 2.0e-3
+    imu.noise.accel_scale_error: 2.0e-3
+    imu.noise.gyro_quantization: 1.0e-3
+    imu.noise.accel_quantization: 5.0e-3
+    imu.noise.gyro_range: 34.9
+    imu.noise.accel_range: 157.0
+    # ROS joy axis indices are device/EdgeTX USB profile specific. Inspect /joy first.
+    joy.axis.roll: 0
+    joy.axis.pitch: 1
+    joy.axis.yaw: 3
+    joy.axis.throttle: 2
+    joy.sign.roll: -1.0
+    joy.sign.pitch: -1.0
+    joy.sign.yaw: 1.0
+    joy.sign.throttle: -1.0
+    joy.deadzone: 0.05
+    # -1 disables. Use UI/services until the actual buttons have been verified.
+    joy.arm_button: -1
+    joy.mode_button: -1

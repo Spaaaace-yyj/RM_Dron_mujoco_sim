@@ -162,7 +162,7 @@ ros2 run drone_sim offboard_demo.py --ros-args \
 
 所有图像 Header stamp、IMU Header stamp、TF、/clock 和 px4 timestamp 对齐仿真时间；px4 timestamp 单位微秒，不是墙钟纪元。ROS 下游节点开启 `use_sim_time=true`。无需再做 PX4 boot-time 到系统时间的 offset 转换。
 
-IMU gyro/accel 按采样区间累积平均，SensorCombined 的 integral_dt 为实际区间微秒。频率不能超过物理 500 Hz；不能整除时按时间截止点交替采样。理想 IMU，没有噪声和偏置；加速度计测比力，静止时 FLU Z 约 +9.81、FRD Z 约 -9.81。sensor_msgs/Imu 不发布姿态估计，orientation_covariance[0]=-1。
+IMU gyro/accel 按采样区间累积平均，SensorCombined 的 integral_dt 为实际区间微秒。频率不能超过物理 500 Hz；不能整除时按时间截止点交替采样。默认带可配置 MEMS 误差模型（`imu.noise.*`）：白噪声密度、上电偏置、Gauss-Markov 偏置不稳定性、比例因子误差、量化与饱和。噪声只进入发布的 `/imu/data` 与 `/fmu/out/sensor_combined`，控制仍使用 MuJoCo 真值；`imu.noise.enabled: false` 可恢复理想 IMU。噪声密度为连续时间单位（每 √Hz），与 `imu.hz` 无关；`seed: 0` 每次重置随机，固定 seed 可复现。加速度计测的是机体系比力（`a - g`），不是世界系运动学加速度：真实 MEMS IMU 同样只测自身敏感轴上的比力，没有世界系概念（静止时读约 +9.81 的重力反作用，自由落体时读 0）。机体模型没有气动阻力，无外力时推力沿机体 Z，因此即使水平机动，原始机体系 X/Y 也接近 0（只剩噪声）；这不代表世界系加速度为 0，需结合姿态换算。静止时 FLU Z 约 +9.81、FRD Z 约 -9.81。VINS 的 IMU 预积分正是使用“机体系比力 + 陀螺姿态 + 扣重力”，因此 `/imu/data` 保持机体系原始量即可，不要改成世界系加速度。sensor_msgs/Imu 不发布姿态估计，orientation_covariance[0]=-1。
 
 深度是**相机光轴 Z 方向距离**，不是欧氏射线长度；无返回为 +Inf。RGB、灰度、深度同视角同时间戳且已上下翻转为 ROS 图像方向。针孔相机无畸变，不模拟曝光、卷帘或 RealSense IR。相机由 viewer 主线程离屏渲染，实际帧率也受 GPU、viewer 刷新和仿真速度限制；关闭 viewer 的独立 headless 测试不发布图像。
 
@@ -190,13 +190,14 @@ ros2 topic echo /fmu/out/vehicle_status
 - `src/px4_compat/`：独立编译用的最小存储结构/平台宏，没有伪装实现 uORB。
 - `src/ros_bridge.cpp`：ROS 消息、服务、遥控映射、TF、传感器时间。
 - `src/camera_renderer.cpp`：相机离屏渲染、灰度和深度换算。
+- `src/imu_noise.cpp`：MEMS IMU 白噪声、偏置、比例因子、量化与饱和模型。
 - `src/main.cc`、`third_party/simulate/`：完整官方 viewer；增加模式/解锁面板与生命周期、传感器 hooks。
 - `scenes/arena.xml`：大场景；`scenes/drone.xml` 保留小场景。
 - `scripts/offboard_demo.py`：持续心跳/目标和请求模式、解锁的例子。
 
 模型仍是示例：1 kg，惯量 0.006/0.006/0.010 kg·m²，旋翼位置 (±0.12,±0.12,0) 米，单旋翼 0–6 N。ctrl 单位牛顿。PX4 位置输出归一化推力按最大总推力转换；角速度 PID 增益按本模型的 N·m 输出尺度调节。分配器是本项目的解析 X 型混控，包含逐电机限幅和积分饱和反馈，不是完整 PX4 Control Allocation。
 
-没有电机延迟、真实桨叶气动、风场、传感器噪声和碰撞后状态机。障碍物有真实碰撞，但没有自动避障规划；需要你在 ROS2 中接入感知/规划。不能把这些增益直接当成真实飞控参数。
+没有电机延迟、真实桨叶气动/风场/地面效应和碰撞后状态机；机体无气动阻力，IMU 只有 MEMS 误差模型。障碍物有真实碰撞，但没有自动避障规划；需要你在 ROS2 中接入感知/规划。不能把这些增益直接当成真实飞控参数。
 
 控制只在仿真时间前进时积分；paused mj_forward 不重复积分。ROS 回调不读写 mjData，传感器和渲染使用官方仿真互斥锁。
 

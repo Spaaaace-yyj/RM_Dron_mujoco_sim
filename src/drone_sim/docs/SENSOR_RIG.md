@@ -113,6 +113,45 @@ RAVIRO 输入应仅使用上述原始灰度图、CameraInfo、ToF、IMU 和静�
 `/camera/depth/image_raw` 是该左目的理想光轴深度调试输出。改变布局时这些别名随左相机改变，不保证一直朝前。
 可以用 `camera.publish_legacy_topics=false` 关闭整组别名；`camera.publish_depth=false` 单独关闭调试深度。
 
+## IMU 噪声与误差模型
+
+`/imu/data`（`imu_link`，FLU）和 `/fmu/out/sensor_combined`（FRD）默认注入同一组可配置 MEMS 误差，参数为 `imu.noise.*`：
+
+| 参数 | 默认 | 含义 |
+|---|---|---|
+| `imu.noise.enabled` | true | false 时恢复理想 IMU |
+| `imu.noise.seed` | 0 | 0 为每次重置随机；固定值可复现 |
+| `imu.noise.gyro_noise_density` | 2.4e-4 | 陀螺白噪声密度，rad/s/√Hz |
+| `imu.noise.accel_noise_density` | 1.72e-3 | 加计白噪声密度，m/s²/√Hz |
+| `imu.noise.*_turn_on_bias_std` | 2e-3 / 5e-2 | 每次重置的上电偏置标准差 |
+| `imu.noise.*_bias_instability` | 2e-4 / 1e-2 | 运行中偏置不稳定性（Gauss-Markov 稳态标准差） |
+| `imu.noise.*_bias_tau` | 60 | 偏置不稳定性相关时间，秒 |
+| `imu.noise.*_scale_error` | 2e-3 | 比例因子相对误差标准差 |
+| `imu.noise.*_quantization` | 1e-3 / 5e-3 | 每 LSB 分辨率，0 关闭量化 |
+| `imu.noise.*_range` | 34.9 / 157 | 饱和限幅，≤0 关闭 |
+
+白噪声按连续时间密度实现，单样本标准差为 `density / sqrt(dt)`，因此改变 `imu.hz` 不会改变物理噪声水平；多个物理采样平均时，等效噪声也随之降低。偏置、比例因子和随机数在模型加载/时间回退时重置。默认值是 datasheet 量级的消费级 MEMS 示例，不对应某一只具体器件；算法应使用自己的 `acc_n/gyr_n` 等参数匹配，而不能假设两者自动一致。
+
+IMU 噪声本身只进入发布的话题，控制器仍使用 MuJoCo 真值状态，因此不会改变悬停/轨迹跟踪结果。
+
+加速度计输出是 IMU 机体系的比力（`a - g`），不是世界系运动学加速度。真实 MEMS IMU 也是如此：它只测量自身敏感轴上的比力，没有世界系概念，也不知道自己的朝向；水平静止时读约 `+9.81` 的重力反作用，自由落体时读 `0`，而世界系运动加速度分别是 `0` 和向下的 `g`。当前机体模型没有气动阻力，无外力时推力沿机体 Z，因此即使水平机动，原始机体系 `X/Y` 也接近 0（只剩噪声）；这不代表世界系加速度为 0。要得到世界系加速度，必须结合姿态估计：`a_world = R_world_body * a_measured + g_world`。`/imu/data` 与 SensorCombined 来自同一样本，区别仅是 FLU/FRD 符号与轴约定。
+
+某些飞控/组合导航模块会输出“世界系加速度估计”（例如 PX4 EKF 的 NED 加速度），但那是传感器融合后的状态估计，依赖姿态/重力估计与时间同步，不是原始 IMU 测量；VINS 预积分使用的是原始机体系 IMU。
+
+## 作为 VINS 输入
+
+VINS-Mono 一类算法对加速度计的使用方式正是把机体系比力旋转到世界系再处理，例如其 `processIMU` 中：
+
+```text
+un_acc = R_world_imu * (a_meas - b_a) - g_vins
+```
+
+这里 `g_vins = (0, 0, +9.81)`、世界 Z 向上；它与本项目的 ENU 公式 `a_world = R_world_imu * a_meas + g_world`（`g_world = (0, 0, -9.81)`）等价。因此 `/imu/data` 应保持机体系比力，不要再预先转成世界系加速度，否则 VINS 会重复旋转和扣重力。
+
+VINS 的姿态来自陀螺积分，因此陀螺噪声、偏置和 IMU—相机时间同步仍然需要单独检查。当前默认噪声在 500 Hz 下发布的样本标准差约为加计 0.038 m/s²、陀螺 0.0054 rad/s，可与 VINS 配置中的 `acc_n`/`gyr_n` 对照调整（该版本 VINS 源码把二者作为每个 IMU 样本的离散噪声使用）。
+
+机体系 `X/Y` 在无气动阻力、无外力时接近 0 是正常的，包括水平机动；因为推力沿机体 Z，原始加计的水平轴只反映非重力的水平作用力。VINS 仍可通过姿态把机体系 Z 比力转换到世界系，恢复真实水平加速度。
+
 ## 验证
 
 启动仿真后，在 source 相同 ROS 工作空间的另一个终端运行只读检查，不会解锁：
