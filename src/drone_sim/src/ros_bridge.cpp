@@ -3,6 +3,7 @@
 #include "camera_renderer.hpp"
 #include "sensor_rig.hpp"
 #include "imu_noise.hpp"
+#include "sensor_faults.hpp"
 #ifdef DRONE_ROS_INTEGRATION_TEST
 #include "ros_probe.hpp"
 #endif
@@ -27,11 +28,16 @@
 #include <px4_msgs/msg/vehicle_local_position.hpp>
 #include <px4_msgs/msg/vehicle_attitude.hpp>
 #include <matrix/matrix/math.hpp>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <atomic>
 #include <thread>
 #include <memory>
 #include <cstring>
 #include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
 #include <stdexcept>
 
 namespace drone
@@ -377,7 +383,12 @@ namespace drone
                 rosgraph_msgs::msg::Clock c;
                 c.clock = stamp;
                 clock_pub->publish(c);
-                if(tof_enabled && rig.Ready() && tof_clock.Due(d->time,tof_hz))PublishTof(rig.SampleTof(m,d));
+                if(tof_enabled && rig.Ready() && tof_clock.Due(d->time,tof_hz))
+                {
+                    auto tof = rig.SampleTof(m,d);
+                    if(GetTofFault())ApplyTofFault(tof);
+                    PublishTof(tof);
+                }
                 int b = rig.BaseBody(), gyro = mj_name2id(m, mjOBJ_SENSOR, "gyro"), acc =
                         mj_name2id(m, mjOBJ_SENSOR, "accel");
                 if (b < 0 || gyro < 0 || acc < 0)return;
@@ -502,9 +513,12 @@ namespace drone
                 }
             }
 
-            void Render(const mjModel* m, mjData* d, mjrContext* viewer)
+            // Called only from the dedicated EGL camera thread while holding the
+            // shared simulation mutex. The viewer UI loop never runs this.
+            void RenderCameras(const mjModel* m, mjData* d)
             {
                 if (!camera_enabled || !rig.Ready())return;
+                const auto faults = GetSensorFaultState();
                 int gen=generation.load();
                 if(gen!=render_generation) {
                     renderer.Release();render_generation=gen;stereo_clock.Reset();mono_clock.Reset();
@@ -515,6 +529,7 @@ namespace drone
                     if(!camera_on[index] || !(index==2?mono_due:stereo_due))continue;
                     CameraFrame f;
                     if(!renderer.Render(m,d,width,height,f,rig.CameraId(index)))continue;
+                    ApplyCameraFault(f,faults.cameras[index]);
                     const auto& frame=camera_frames[index];
                     auto gray_image=Image(frame,f.time,f.width,f.height,"mono8",f.width,f.gray.data(),f.gray.size());
                     auto color_image=Image(frame,f.time,f.width,f.height,"rgb8",3*f.width,f.rgb.data(),f.rgb.size());
@@ -527,7 +542,6 @@ namespace drone
                                                            4*f.width,f.depth.data(),4*f.depth.size()));
                     }
                 }
-                if(viewer)mjr_setBuffer(mjFB_WINDOW,viewer);
             }
 
             void ReleaseCamera() { renderer.Release(); }
@@ -579,10 +593,115 @@ namespace drone
         std::shared_ptr<Bridge> bridge;
         std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor;
         std::thread ros_thread;
+        std::atomic<std::recursive_mutex*> simulation_mutex{nullptr};
+        std::atomic<const mjModel*> camera_model{nullptr};
+        std::atomic<mjData*> camera_data{nullptr};
+        std::atomic<bool> camera_stop{false};
+        std::thread camera_thread;
 #ifdef DRONE_ROS_INTEGRATION_TEST
         std::shared_ptr<RosProbe> probe;
         bool probe_passed = false;
 #endif
+
+        struct EglCameraContext
+        {
+            EGLDisplay display = EGL_NO_DISPLAY;
+            EGLContext context = EGL_NO_CONTEXT;
+        };
+
+        bool MakeEglCameraContext(EglCameraContext& state)
+        {
+            auto query_devices = reinterpret_cast<PFNEGLQUERYDEVICESEXTPROC>(
+                eglGetProcAddress("eglQueryDevicesEXT"));
+            auto get_platform_display = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(
+                eglGetProcAddress("eglGetPlatformDisplayEXT"));
+            if (!query_devices || !get_platform_display) return false;
+            EGLDeviceEXT devices[8];
+            EGLint device_count = 0;
+            if (!query_devices(8, devices, &device_count) || device_count <= 0) return false;
+            int first = 0;
+            if (const char* env = std::getenv("MUJOCO_EGL_DEVICE_ID"))
+            {
+                const int selected = std::atoi(env);
+                if (selected >= 0 && selected < device_count) first = selected;
+            }
+            const EGLint attributes[] = {
+                EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+                EGL_DEPTH_SIZE, 24, EGL_STENCIL_SIZE, 8, EGL_COLOR_BUFFER_TYPE, EGL_RGB_BUFFER,
+                EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT, EGL_NONE
+            };
+            for (int i = first; i < device_count; ++i)
+            {
+                const EGLDisplay display = get_platform_display(EGL_PLATFORM_DEVICE_EXT, devices[i], nullptr);
+                if (display == EGL_NO_DISPLAY) continue;
+                if (!eglInitialize(display, nullptr, nullptr)) continue;
+                EGLConfig config{};
+                EGLint config_count = 0;
+                if (!eglChooseConfig(display, attributes, &config, 1, &config_count) || config_count < 1) continue;
+                if (!eglBindAPI(EGL_OPENGL_API)) continue;
+                const EGLContext context = eglCreateContext(display, config, EGL_NO_CONTEXT, nullptr);
+                if (context == EGL_NO_CONTEXT) continue;
+                if (!eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context))
+                {
+                    eglDestroyContext(display, context);
+                    continue;
+                }
+                state.display = display;
+                state.context = context;
+                return true;
+            }
+            return false;
+        }
+
+        void DestroyEglCameraContext(EglCameraContext& state)
+        {
+            if (state.display == EGL_NO_DISPLAY) return;
+            eglMakeCurrent(state.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+            if (state.context != EGL_NO_CONTEXT) eglDestroyContext(state.display, state.context);
+            // Do not eglTerminate: other EGL contexts in the process (tests, tools) may own the display.
+            eglReleaseThread();
+            state = {};
+        }
+
+        // The camera renderer must not depend on the viewer window refresh rate.
+        // On Wayland/XWayland an occluded or non-visible window can be throttled
+        // to ~1 Hz while physics continues; that used to drop /sensors/* to 1 Hz.
+        void CameraLoop()
+        {
+            EglCameraContext egl;
+            if (!MakeEglCameraContext(egl))
+            {
+                std::fprintf(stderr, "[drone] camera renderer: failed to create EGL context; camera topics disabled\n");
+                return;
+            }
+            while (!camera_stop.load())
+            {
+                auto* mutex = simulation_mutex.load();
+                if (!mutex)
+                {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                    continue;
+                }
+                {
+                    std::lock_guard<std::recursive_mutex> lock(*mutex);
+                    const mjModel* m = camera_model.load();
+                    mjData* d = camera_data.load();
+                    if (m && d && bridge && rclcpp::ok())
+                    {
+                        try { bridge->RenderCameras(m, d); }
+                        catch (const rclcpp::exceptions::RCLError&) { if (!rclcpp::ok()) break; }
+                    }
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+            if (bridge) bridge->ReleaseCamera();
+            DestroyEglCameraContext(egl);
+        }
+    }
+
+    void RuntimeSetSimulationMutex(std::recursive_mutex* mutex)
+    {
+        simulation_mutex.store(mutex);
     }
 
     void RuntimeStart(int argc, char** argv)
@@ -595,6 +714,8 @@ namespace drone
         probe = std::make_shared<RosProbe>();executor->add_node(probe);
 #endif
         ros_thread = std::thread([] { executor->spin(); });
+        camera_stop.store(false);
+        camera_thread = std::thread(CameraLoop);
     }
 #ifdef DRONE_ROS_INTEGRATION_TEST
     bool RuntimeTestPassed() { return probe_passed; }
@@ -603,7 +724,11 @@ namespace drone
 
     void RuntimeStop()
     {
-        if (bridge)bridge->ReleaseCamera();
+        camera_stop.store(true);
+        if (camera_thread.joinable()) camera_thread.join();
+        camera_model.store(nullptr);
+        camera_data.store(nullptr);
+        simulation_mutex.store(nullptr);
         if (executor)executor->cancel();
         if (ros_thread.joinable())ros_thread.join();
 #ifdef DRONE_ROS_INTEGRATION_TEST
@@ -619,7 +744,12 @@ namespace drone
         rclcpp::shutdown();
     }
 
-    void RuntimeModelLoaded(mjModel* m, mjData* d) { if (bridge)bridge->Loaded(m, d); }
+    void RuntimeModelLoaded(mjModel* m, mjData* d)
+    {
+        if (bridge)bridge->Loaded(m, d);
+        camera_model.store(m);
+        camera_data.store(d);
+    }
 
     void AfterStep(const mjModel* m, mjData* d)
     {
@@ -630,12 +760,6 @@ namespace drone
         }
     }
 
-    void RenderSensors(const mjModel* m, mjData* d, mjrContext* viewer)
-    {
-        if (bridge && rclcpp::ok())
-        {
-            try { bridge->Render(m, d, viewer); }
-            catch (const rclcpp::exceptions::RCLError&) { if (rclcpp::ok())throw; }
-        }
-    }
+    // Camera rendering now runs on the dedicated EGL camera thread.
+    void RenderSensors(const mjModel*, mjData*, mjrContext*) {}
 }

@@ -48,7 +48,7 @@ drone_sim /absolute/path/scenes/arena.xml --ros-args \
 这使默认双目已经满足理想极线对齐，CameraInfo 的 `R=I`，右目 `P[3]=-fx*baseline`。安装方向可以整体旋转，不能任意把两只相机朝向不同方向后仍视作这组常规双目。
 
 图像时间戳是当前物理状态采样时间；本轮没有曝光积分、滚动快门或传输延迟模型。
-调度跨过未执行的截止点时只采当前帧，不伪造中间帧。当前 viewer 的渲染调度和 GPU 性能仍会限制实际帧率，应使用 `ros2 topic hz` 和时间戳检查实测值。
+调度跨过未执行的截止点时只采当前帧，不伪造中间帧。相机由独立 EGL 渲染线程按仿真时间生成，不受 viewer 窗口遮挡/最小化/刷新节流影响；实际帧率仍受 GPU 和仿真速度限制，应使用 `ros2 topic hz` 和时间戳检查实测值。
 
 ## ToF 数据
 
@@ -151,6 +151,18 @@ un_acc = R_world_imu * (a_meas - b_a) - g_vins
 VINS 的姿态来自陀螺积分，因此陀螺噪声、偏置和 IMU—相机时间同步仍然需要单独检查。当前默认噪声在 500 Hz 下发布的样本标准差约为加计 0.038 m/s²、陀螺 0.0054 rad/s，可与 VINS 配置中的 `acc_n`/`gyr_n` 对照调整（该版本 VINS 源码把二者作为每个 IMU 样本的离散噪声使用）。
 
 机体系 `X/Y` 在无气动阻力、无外力时接近 0 是正常的，包括水平机动；因为推力沿机体 Z，原始加计的水平轴只反映非重力的水平作用力。VINS 仍可通过姿态把机体系 Z 比力转换到世界系，恢复真实水平加速度。
+
+## 传感器失效注入
+
+viewer 右侧的 **Sensor failures** 面板用于制造“画面遮挡/无特征”和 ToF 无返回场景：
+
+| 控件 | 选项 | 输出行为 |
+|---|---|---|
+| Stereo left / Stereo right / Mono | Normal / White / Black | `White`：该相机灰度、彩色图像全 255；`Black`：全 0。图像话题、时间戳、尺寸、`frame_id` 和 `CameraInfo` 保持不变 |
+| 左目兼容深度 | 随左目失效 | `/camera/depth/image_raw` 全为 `+Inf` |
+| ToF invalid | 勾选 | `/sensors/tof/range` 和 `/sensors/tof/points` 全 `NaN`，`/sensors/tof/valid` 全 `0`；与超量程/无返回表示一致 |
+
+失效面板不改变物理、控制器、三维场景渲染或图像话题频率；相机失效时仍执行渲染并替换输出负载，ToF 失效时仍生成相同尺寸/内参的 ToF 帧。相机或 ToF 在 `camera.enabled=false` / 单相机 `rig.*.enabled=false` / `tof.enabled=false` 时不发布，也就没有失效输出。IMU 没有失效控制。失效状态保存在进程内，模型重置后继续有效。
 
 ## 验证
 

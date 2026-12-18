@@ -548,6 +548,9 @@ int main(int argc, char** argv) {
       std::make_unique<mj::GlfwAdapter>(),
       &cam, &opt, &pert, /* is_passive = */ false
   );
+  // Camera rendering runs on its own EGL thread and shares this mutex with the
+  // physics loop, independent of the viewer window/refresh rate.
+  drone::RuntimeSetSimulationMutex(&sim->mtx);
 
   const char* filename = nullptr;
   if (argc >  1) {

@@ -164,7 +164,7 @@ ros2 run drone_sim offboard_demo.py --ros-args \
 
 IMU gyro/accel 按采样区间累积平均，SensorCombined 的 integral_dt 为实际区间微秒。频率不能超过物理 500 Hz；不能整除时按时间截止点交替采样。理想 IMU，没有噪声和偏置；加速度计测比力，静止时 FLU Z 约 +9.81、FRD Z 约 -9.81。sensor_msgs/Imu 不发布姿态估计，orientation_covariance[0]=-1。
 
-深度是**相机光轴 Z 方向距离**，不是欧氏射线长度；无返回为 +Inf。RGB、灰度、深度同视角同时间戳且已上下翻转为 ROS 图像方向。针孔相机无畸变，不模拟曝光、卷帘或 RealSense IR。相机由 viewer 主线程离屏渲染，实际帧率也受 GPU、viewer 刷新和仿真速度限制；关闭 viewer 的独立 headless 测试不发布图像。
+深度是**相机光轴 Z 方向距离**，不是欧氏射线长度；无返回为 +Inf。RGB、灰度、深度同视角同时间戳且已上下翻转为 ROS 图像方向。针孔相机无畸变，不模拟曝光、卷帘或 RealSense IR。相机由独立 EGL 渲染线程按仿真时间离屏渲染，不依赖 viewer 窗口是否可见或被遮挡；实际帧率仍受 GPU 和仿真速度限制。`drone_headless` 核心测试不发布图像。
 
 外参通过 `/tf_static` 从 `base_link` 发布到 `imu_link`、`stereo_left_optical_frame`、`stereo_right_optical_frame`、`mono_optical_frame`、`tof_optical_frame`。YAML 位置单位米，四元数为 ROS xyzw，表示 optical 到 FLU 的旋转。支持刚性多级子 body，不支持带活动关节的传感器支架。
 

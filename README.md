@@ -75,6 +75,12 @@ CLion 需要继承 ROS 环境（在 source 完成的终端启动 CLion），并�
 
 Space 暂停/继续，Backspace 重置，右方向键单步，F1 帮助，F4 传感器图表，左键旋转、右键平移、滚轮缩放。双击机体后 Ctrl 拖动施加扰动。
 
+右侧另有 **Sensor failures** 面板，用于测试算法在画面被遮挡/无特征和 ToF 失效时的稳定性：
+
+- **Stereo left / Stereo right / Mono**：`Normal` / `White` / `Black`。选择 `White` 或 `Black` 后，对应相机的所有图像话题仍按原频率、时间戳、尺寸和 frame 发布，但灰度/彩色图像变为全白或全黑；左目兼容调试深度变为全 `+Inf`；`CameraInfo` 不变。
+- **ToF invalid**：ToF 的 `range` 和 `points` 变为全 `NaN`，`valid` 变为全 `0`，与超量程/无返回的表示一致；ToF `CameraInfo` 仍按原频率发布。
+- IMU 不提供失效开关。该面板只替换发布的传感器数据和对应按需生成的图像，不改变物理仿真、控制器或渲染出的三维场景；失效状态会一直保持到再次修改，重置模型后仍保留。
+
 重置/时间回退会清除控制积分、输入新鲜度并上锁。需要重新解锁；外部脚本若仍在发送解锁指令，可能在心跳重新建立后再次解锁。
 
 失去 `/joy` 0.5 秒或 Offboard 心跳/目标 0.5 秒后，切换到 HOLD 并捕获当前位置作为悬停目标。此行为是本项目的简化规则，不对应完整 PX4 failsafe 参数体系。暂停时外部心跳应继续发送；超时以本机 steady clock 判定，恢复后会检查输入是否仍有效。
@@ -164,7 +170,7 @@ ros2 run drone_sim offboard_demo.py --ros-args \
 
 IMU gyro/accel 按采样区间累积平均，SensorCombined 的 integral_dt 为实际区间微秒。频率不能超过物理 500 Hz；不能整除时按时间截止点交替采样。默认带可配置 MEMS 误差模型（`imu.noise.*`）：白噪声密度、上电偏置、Gauss-Markov 偏置不稳定性、比例因子误差、量化与饱和。噪声只进入发布的 `/imu/data` 与 `/fmu/out/sensor_combined`，控制仍使用 MuJoCo 真值；`imu.noise.enabled: false` 可恢复理想 IMU。噪声密度为连续时间单位（每 √Hz），与 `imu.hz` 无关；`seed: 0` 每次重置随机，固定 seed 可复现。加速度计测的是机体系比力（`a - g`），不是世界系运动学加速度：真实 MEMS IMU 同样只测自身敏感轴上的比力，没有世界系概念（静止时读约 +9.81 的重力反作用，自由落体时读 0）。机体模型没有气动阻力，无外力时推力沿机体 Z，因此即使水平机动，原始机体系 X/Y 也接近 0（只剩噪声）；这不代表世界系加速度为 0，需结合姿态换算。静止时 FLU Z 约 +9.81、FRD Z 约 -9.81。VINS 的 IMU 预积分正是使用“机体系比力 + 陀螺姿态 + 扣重力”，因此 `/imu/data` 保持机体系原始量即可，不要改成世界系加速度。sensor_msgs/Imu 不发布姿态估计，orientation_covariance[0]=-1。
 
-深度是**相机光轴 Z 方向距离**，不是欧氏射线长度；无返回为 +Inf。RGB、灰度、深度同视角同时间戳且已上下翻转为 ROS 图像方向。针孔相机无畸变，不模拟曝光、卷帘或 RealSense IR。相机由 viewer 主线程离屏渲染，实际帧率也受 GPU、viewer 刷新和仿真速度限制；关闭 viewer 的独立 headless 测试不发布图像。
+深度是**相机光轴 Z 方向距离**，不是欧氏射线长度；无返回为 +Inf。RGB、灰度、深度同视角同时间戳且已上下翻转为 ROS 图像方向。针孔相机无畸变，不模拟曝光、卷帘或 RealSense IR。相机由独立 EGL 渲染线程按仿真时间离屏渲染，不依赖 viewer 窗口是否可见或被遮挡；实际帧率仍受 GPU 和仿真速度限制。`drone_headless` 核心测试不发布图像。
 
 外参通过 `/tf_static` 从 `base_link` 发布到 `imu_link`、`stereo_left_optical_frame`、`stereo_right_optical_frame`、`mono_optical_frame`、`tof_optical_frame`。YAML 位置单位米，四元数为 ROS xyzw，表示 optical 到 FLU 的旋转。支持刚性多级子 body，不支持带活动关节的传感器支架。
 

@@ -15,6 +15,7 @@
 #include "simulate.h"
 #include "drone_controller.hpp"
 #include "runtime.hpp"
+#include "sensor_faults.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -116,12 +117,15 @@ enum {
   SECT_CONTROL,
   SECT_EQUALITY,
   SECT_DRONE,
+  SECT_SENSORS,
   NSECT1
 };
 
 int drone_mode_ui = 0;
 int drone_armed_ui = 0;
 mjtNum drone_target_ui[3] = {0, 0, 1};
+int sensor_camera_ui[3] = {0, 0, 0};
+int sensor_tof_ui = 0;
 
 // file section of UI
 const mjuiDef defFile[] = {
@@ -1148,6 +1152,23 @@ void MakeDroneSection(mj::Simulate* sim) {
   mjui_add(&sim->ui1, def);
 }
 
+// Sensor failure injection panel. Only replaces published sensor payloads;
+// physics, control and the rendered scene stay unchanged.
+void MakeSensorFaultSection(mj::Simulate* sim) {
+  for (int i = 0; i < 3; ++i)
+    sensor_camera_ui[i] = static_cast<int>(drone::GetCameraBlankMode(i));
+  sensor_tof_ui = drone::GetTofFault() ? 1 : 0;
+  mjuiDef def[] = {
+    {mjITEM_SECTION, "Sensor failures", 1},
+    {mjITEM_SELECT, "Stereo left", 1, &sensor_camera_ui[0], "Normal\nWhite\nBlack"},
+    {mjITEM_SELECT, "Stereo right", 1, &sensor_camera_ui[1], "Normal\nWhite\nBlack"},
+    {mjITEM_SELECT, "Mono", 1, &sensor_camera_ui[2], "Normal\nWhite\nBlack"},
+    {mjITEM_CHECKINT, "ToF invalid", 1, &sensor_tof_ui},
+    {mjITEM_END}
+  };
+  mjui_add(&sim->ui1, def);
+}
+
 // make equality section of UI
 void MakeEqualitySection(mj::Simulate* sim) {
   mjuiDef defEquality[] = {
@@ -1193,6 +1214,7 @@ void MakeUiSections(mj::Simulate* sim, const mjModel* m, const mjData* d) {
   MakeControlSection(sim);
   MakeEqualitySection(sim);
   MakeDroneSection(sim);
+  MakeSensorFaultSection(sim);
 }
 
 //---------------------------------- utility functions ---------------------------------------------
@@ -1677,6 +1699,13 @@ void UiEvent(mjuiState* state) {
       auto status = drone::GetStatus();
       drone_mode_ui = static_cast<int>(status.mode);drone_armed_ui = status.armed;
       mjui_update(SECT_DRONE, -1, &sim->ui1, state, &sim->platform_ui->mjr_context());
+    }
+
+    if (it && it->sectionid == SECT_SENSORS) {
+      for (int i = 0; i < 3; ++i)
+        drone::SetCameraBlankMode(i, static_cast<drone::CameraBlankMode>(sensor_camera_ui[i]));
+      drone::SetTofFault(sensor_tof_ui != 0);
+      mjui_update(SECT_SENSORS, -1, &sim->ui1, state, &sim->platform_ui->mjr_context());
     }
 
     // control section
